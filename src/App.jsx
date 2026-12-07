@@ -24,6 +24,7 @@ import NotFound from './pages/NotFound';
 import 'react-quill/dist/quill.snow.css';
 import './styles/sunstone.css';
 import './styles/pro.css';
+import './styles/craft.css';
 
 const Admin = lazy(() => import('./pages/Admin'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
@@ -61,13 +62,14 @@ const ScrollReset = () => {
 
 const AppContent = () => {
   const { isAuthenticated, userProfile, authInitialized } = useData();
+  const { pathname } = useLocation();
   const loader = <div className="min-vh-100"><Spinner /></div>;
   const lazyPage = (C) => <Suspense fallback={loader}><Page><C /></Page></Suspense>;
 
   return (
     <div className="bnc-app">
       <ScrollReset />
-      <TopBar />
+      {pathname !== '/' && <TopBar />}
       <Navbar />
       <main className="bnc-main">
         <Routes>

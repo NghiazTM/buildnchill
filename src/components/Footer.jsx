@@ -4,6 +4,12 @@ import { BiCopy } from 'react-icons/bi';
 import { useData } from '../context/DataContext';
 import { useCopy } from './ui';
 
+const COLS = [
+  { h: 'Máy chủ', links: [['/about', 'Giới thiệu'], ['/rules', 'Luật chơi'], ['/faq', 'Hỏi đáp'], ['/news', 'Tin tức']] },
+  { h: 'Cộng đồng', links: [['/leaderboard', 'Bảng xếp hạng'], ['/clans', 'Clan'], ['/events', 'Sự kiện'], ['/builds', 'Công trình'], ['/stats', 'Thống kê'], ['/vote', 'Bình chọn']] },
+  { h: 'Hỗ trợ', links: [['/shop', 'Cửa hàng'], ['/recharge', 'Nạp tiền'], ['/profile', 'Lịch sử đơn hàng'], ['/contact', 'Liên hệ']] },
+];
+
 const Footer = () => {
   const { siteSettings, serverStatus } = useData();
   const copy = useCopy();
@@ -19,90 +25,44 @@ const Footer = () => {
   ].filter(Boolean);
 
   return (
-    <footer className="bnc-footer">
-      <div className="container">
-        <div className="row g-4">
-          <div className="col-lg-3 col-md-12">
-            <Link to="/" className="bnc-brand mb-3">
-              <img src="/img/logo.png" alt="" width="48" height="48" />
-              <span>{title}</span>
-            </Link>
-            <p className="text-soft mb-4" style={{ maxWidth: 360 }}>
-              Máy chủ Minecraft sinh tồn Việt Nam — xây dựng, khám phá và chill cùng cộng đồng thân thiện mỗi ngày.
-            </p>
-            <div className="d-flex gap-2">
-              {socials.map((s) => (
-                <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="bnc-social" aria-label={s.label}>
-                  <s.icon size={18} />
-                </a>
-              ))}
-            </div>
-          </div>
-
-          <div className="col-lg-2 col-md-4 col-6">
-            <h4>Khám phá</h4>
-            <ul>
-              <li><Link to="/">Trang chủ</Link></li>
-              <li><Link to="/about">Giới thiệu</Link></li>
-              <li><Link to="/news">Tin tức</Link></li>
-              <li><Link to="/rules">Luật máy chủ</Link></li>
-              <li><Link to="/faq">Câu hỏi thường gặp</Link></li>
-            </ul>
-          </div>
-
-          <div className="col-lg-2 col-md-4 col-6">
-            <h4>Cộng đồng</h4>
-            <ul>
-              <li><Link to="/leaderboard">Bảng xếp hạng</Link></li>
-              <li><Link to="/stats">Thống kê server</Link></li>
-              <li><Link to="/builds">Công trình</Link></li>
-              <li><Link to="/events">Sự kiện</Link></li>
-              <li><Link to="/clans">Clan</Link></li>
-              <li><Link to="/vote">Bình chọn</Link></li>
-            </ul>
-          </div>
-
-          <div className="col-lg-2 col-md-4 col-6">
-            <h4>Cửa hàng</h4>
-            <ul>
-              <li><Link to="/shop">Mua vật phẩm</Link></li>
-              <li><Link to="/recharge">Nạp tiền vào ví</Link></li>
-              <li><Link to="/profile">Lịch sử đơn hàng</Link></li>
-              <li><Link to="/contact">Hỗ trợ thanh toán</Link></li>
-            </ul>
-          </div>
-
-          <div className="col-lg-3 col-md-12">
-            <h4>Máy chủ</h4>
-            <div className="bnc-card-flat p-3">
-              <div className="d-flex align-items-center justify-content-between mb-2">
-                <span className="text-dim small fw-bold text-uppercase">Trạng thái</span>
-                <span className={`fw-bold small ${online ? 'text-success' : 'text-danger'}`}>
-                  <span className={`dot ${online ? 'dot-green' : 'dot-red'}`} />
-                  {online ? `Online • ${serverStatus?.players || 0} người chơi` : 'Offline'}
-                </span>
+    <>
+      <div className="mc-stripe" aria-hidden="true" />
+      <footer className="mc-footer">
+        <div className="container">
+          <div className="mc-foot">
+            <div>
+              <Link to="/" className="bnc-brand mb-3">
+                <img src="/img/logo.png" alt="" width="34" height="34" />
+                <span>{title}</span>
+              </Link>
+              <p className="mb-3">Máy chủ Minecraft sinh tồn cộng đồng. Không liên kết với Mojang hay Microsoft.</p>
+              <button type="button" className="mc-foot-ip" onClick={() => copy(ip, 'Đã sao chép IP máy chủ')} title="Sao chép IP">
+                <span className={`mc-dot ${online ? '' : 'off'}`} />
+                <span className="mc-pf">{ip}</span>
+                <BiCopy />
+              </button>
+              <div className="d-flex gap-2 mt-3">
+                {socials.map((s) => (
+                  <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="mc-social mc-notch" aria-label={s.label}>
+                    <s.icon size={17} />
+                  </a>
+                ))}
               </div>
-              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <code className="text-accent fw-bold fs-6 text-break">{ip}</code>
-                <button className="bnc-btn bnc-btn-sm" onClick={() => copy(ip, 'Đã sao chép IP máy chủ')}>
-                  <BiCopy /> Copy IP
-                </button>
-              </div>
-              {siteSettings?.contact_email && (
-                <div className="mt-3 small text-soft">
-                  Email hỗ trợ: <a href={`mailto:${siteSettings.contact_email}`}>{siteSettings.contact_email}</a>
-                </div>
-              )}
             </div>
+            {COLS.map((c) => (
+              <div key={c.h}>
+                <h4>{c.h}</h4>
+                {c.links.map(([to, l]) => <Link key={to} to={to}>{l}</Link>)}
+              </div>
+            ))}
+          </div>
+          <div className="mc-fine">
+            <span>© {new Date().getFullYear()} {title} · buildnchill.id.vn</span>
+            <span>Phát triển bởi <strong className="text-accent">T-Dev29</strong>{siteSettings?.contact_email?.includes('@') ? <> · <a href={`mailto:${siteSettings.contact_email}`}>{siteSettings.contact_email}</a></> : null}</span>
           </div>
         </div>
-
-        <div className="bnc-footer-bottom d-flex flex-column flex-md-row justify-content-between gap-2">
-          <span>© {new Date().getFullYear()} <strong className="text-white">{title}</strong>. Không liên kết với Mojang Studios hay Microsoft.</span>
-          <span>Phát triển bởi <strong className="text-accent">T-Dev29</strong></span>
-        </div>
-      </div>
-    </footer>
+      </footer>
+    </>
   );
 };
 

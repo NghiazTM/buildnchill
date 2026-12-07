@@ -1,79 +1,204 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import {
-  BiRocket, BiGroup, BiBuildings, BiShieldQuarter, BiCopy, BiRightArrowAlt, BiStore, BiCheck,
-} from 'react-icons/bi';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BiCopy, BiCheck } from 'react-icons/bi';
 import { FaDiscord } from 'react-icons/fa';
 import { useData } from '../context/DataContext';
 import { supabase } from '../supabaseClient';
 import { Seo, useCopy } from '../components/ui';
-import { formatVnd, mcHead, plainText } from '../lib/api';
-import { FEATURES, HOW_TO_JOIN } from '../data/siteContent';
-import OnlinePlayers from '../components/OnlinePlayers';
-import HomeCommunity from '../components/HomeCommunity';
+import { formatVnd, plainText } from '../lib/api';
+import { formatDuration } from '../lib/playtime';
+import { STAT_CATEGORIES, formatStat } from '../lib/gameStats';
+import { countdown, describeEvent, useNow } from '../lib/community';
+import PixelIcon from '../components/PixelIcon';
 
-const ICONS = { BiRocket, BiGroup, BiBuildings, BiShieldQuarter };
+// ---------- Cảnh pixel (tạo một lần, cố định theo seed) ----------
+const SCENE = (() => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ridge = (n, a, b, c) => Array.from({ length: n }, (_, x) => `${Math.round(a + b * Math.sin(x / c) + 18 * Math.sin(x / 2.3 + 1.7) + rnd() * 10)}%`);
+  const COLS = 48;
+  const ROWS = 10;
+  const h = Array.from({ length: COLS }, (_, x) => Math.round(2 + 1.3 * Math.sin(x / 4.2) + 0.8 * Math.sin(x / 1.7 + 1)));
+  const cave = (x, y) => y >= 5 && y <= 7 && x >= 8 && x <= 19 && !(y === 5 && (x < 10 || x > 17));
+  const terrain = [];
+  for (let y = 0; y < ROWS; y += 1) {
+    for (let x = 0; x < COLS; x += 1) {
+      const r = rnd();
+      const depth = y - h[x];
+      if (depth < 0) { terrain.push({ k: '', bg: 'transparent' }); continue; }
+      if (cave(x, y)) {
+        const lava = y === 7 && x >= 12 && x <= 15;
+        const torch = y === 6 && (x === 9 || x === 18);
+        terrain.push({ k: lava ? 'b lit' : torch ? 'torch' : '', bg: lava ? '#ff9f2e' : '#110f0d' });
+        continue;
+      }
+      let bg = '#26231f';
+      let k = 'b';
+      if (depth === 0) bg = '#4d6b2a';
+      else if (depth === 1) bg = r < 0.5 ? '#5a3d22' : '#4e351e';
+      else {
+        bg = r < 0.33 ? '#2b2a2e' : r < 0.66 ? '#25242a' : '#1f1e23';
+        if (r > 0.85) k = 'b ore';
+        if (depth > 4 && r > 0.975) { bg = '#f2c14e'; k = 'b lit'; }
+      }
+      terrain.push({ k, bg });
+    }
+  }
+  return {
+    terrain,
+    far: ridge(64, 38, 22, 6),
+    mid: ridge(48, 24, 14, 4.5),
+    dust: Array.from({ length: 14 }, () => ({ x: `${Math.round(rnd() * 100)}%`, y: `${Math.round(20 + rnd() * 30)}%`, t: `${(-rnd() * 9).toFixed(1)}s` })),
+    edge: Array.from({ length: 48 }, (_, i) => [8, 16, 24, 16, 24, 8][i % 6]),
+  };
+})();
 
-const reveal = {
-  hidden: { opacity: 0, y: 12 },
-  show: (i = 0) => ({ opacity: 1, y: 0, transition: { duration: 0.45, ease: 'easeOut', delay: i * 0.06 } }),
+const HOTBAR = [
+  { to: '/', l: 'Trang chủ', icon: 'block' },
+  { to: '/shop', l: 'Cửa hàng', icon: 'chest' },
+  { to: '/leaderboard', l: 'Xếp hạng', icon: 'trophy' },
+  { to: '/clans', l: 'Clan', icon: 'banner' },
+  { to: '/news', l: 'Tin tức', icon: 'scroll' },
+  { to: '/rules', l: 'Luật', icon: 'book' },
+  { discord: true, l: 'Discord', icon: 'bubble' },
+];
+
+const FEATURES = [
+  { to: '/events', t: 'Sự kiện mỗi tuần', d: 'Đua đào khoáng, PvP đấu trường, xây theo chủ đề.', icon: 'sword' },
+  { to: '/leaderboard', t: 'Bảng xếp hạng', d: 'Giờ chơi, khối đã đào, thành tựu cập nhật tự động.', icon: 'trophy' },
+  { to: '/clans', t: 'Clan', d: 'Lập clan, gắn tag trước tên, cùng nhau leo hạng.', icon: 'banner' },
+  { to: '/shop', t: 'Ví và cửa hàng', d: 'Nạp một lần, mua vật phẩm ngay trên web, giao tự động.', icon: 'ingot' },
+];
+
+const SHOP_ICONS = ['ingot', 'gem', 'chest', 'key'];
+const PEDESTAL = [['#f2c14e', 96], ['#cfd3d6', 70], ['#c46a3a', 52]];
+const BOARD_TABS = [
+  { id: 'play', label: 'Giờ chơi' },
+  { id: 'blocks_mined', label: 'Khối đã đào' },
+  { id: 'adv_done', label: 'Thành tựu' },
+];
+
+const cleanName = (n) => String(n || '').replace(/^[.*]/, '');
+const bodyUrl = (n, w) => `https://minotar.net/armor/body/${encodeURIComponent(cleanName(n) || 'MHF_Steve')}/${w}.png`;
+const helmUrl = (n, s) => `https://minotar.net/helm/${encodeURIComponent(cleanName(n) || 'MHF_Steve')}/${s}.png`;
+const playerUrl = (n) => `/player/${encodeURIComponent(n)}`;
+
+const perksOf = (desc) => {
+  const text = plainText(desc || '');
+  const parts = text.split(/\n|•|;|(?<=\.)\s+/).map((s) => s.replace(/^[-+*\s]+/, '').replace(/\.$/, '').trim()).filter(Boolean);
+  return parts.length >= 2 ? { list: parts.slice(0, 3) } : { text };
 };
-const inView = { initial: 'hidden', whileInView: 'show', viewport: { once: true, margin: '-60px' }, variants: reveal };
-
-const timeAgo = (iso) => {
-  if (!iso) return '';
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return 'vừa xong';
-  if (s < 3600) return `${Math.floor(s / 60)} phút trước`;
-  if (s < 86400) return `${Math.floor(s / 3600)} giờ trước`;
-  return `${Math.floor(s / 86400)} ngày trước`;
-};
-
-const Eyebrow = ({ index, children }) => (
-  <div className="bnc-eyebrow">{index && <span className="idx">{index}</span>}{children}</div>
-);
 
 const Home = () => {
-  const { news, serverStatus, siteSettings, carouselImages } = useData();
+  const { news, serverStatus, siteSettings } = useData();
   const copy = useCopy();
-  const [recent, setRecent] = useState([]);
-  const [products, setProducts] = useState([]);
+  const navigate = useNavigate();
+  const now = useNow();
   const [copied, setCopied] = useState(false);
+  const [products, setProducts] = useState([]);
+  const [cats, setCats] = useState({});
+  const [hot, setHot] = useState(null);
+  const [weekTop, setWeekTop] = useState(undefined);
+  const [toast, setToast] = useState(null);
+  const [nextEvent, setNextEvent] = useState(undefined);
+  const [tab, setTab] = useState('play');
+  const [hasStats, setHasStats] = useState(false);
+  const [board, setBoard] = useState(null);
+  const [clans, setClans] = useState({});
 
   const ip = siteSettings?.server_ip || 'buildnchill.id.vn';
   const title = siteSettings?.site_title || 'BuildnChill';
   const online = serverStatus?.status === 'Online';
-  const version = serverStatus?.version || siteSettings?.server_version || '26.2';
+  const rawVersion = String(serverStatus?.version || siteSettings?.server_version || '26.2');
+  const version = rawVersion.match(/\d+(\.\d+)+/)?.[0] || rawVersion;
   const players = Number(serverStatus?.players || 0);
   const maxPlayers = Number(serverStatus?.maxPlayers || serverStatus?.max_players || 0);
   const discord = siteSettings?.discord_url || 'https://discord.gg/buildnchill';
-  const gallery = (carouselImages || []).filter((i) => i.is_active !== false && i.image_url);
 
   useEffect(() => {
     let alive = true;
-    supabase.rpc('bnc_recent_purchases', { p_limit: 5 }).then(({ data }) => alive && data && setRecent(data));
-    supabase
-      .from('products')
-      .select('id, name, price, image_url, description')
-      .eq('active', true)
-      .eq('is_deleted', false)
-      .order('display_order')
-      .limit(4)
-      .then(({ data }) => alive && data && setProducts(data));
+    Promise.all([
+      supabase.from('products').select('id, name, price, display_price, image_url, description, category_id')
+        .eq('active', true).eq('is_deleted', false).order('display_order').limit(4),
+      supabase.from('categories').select('id, name').eq('is_deleted', false),
+      supabase.rpc('bnc_recent_purchases', { p_limit: 20 }),
+    ]).then(([p, c, r]) => {
+      if (!alive) return;
+      setProducts(p.data || []);
+      setCats(Object.fromEntries((c.data || []).map((x) => [x.id, x.name])));
+      const count = {};
+      (r.data || []).forEach((x) => { count[x.product] = (count[x.product] || 0) + 1; });
+      const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+      setHot(best ? best[0] : null);
+    });
+    supabase.rpc('bnc_playtime_top', { p_period: 'week', p_limit: 1 })
+      .then(({ data }) => alive && setWeekTop(data?.[0] || null));
+    supabase.rpc('bnc_activity_feed', { p_limit: 15, p_joins: false }).then(({ data }) => {
+      if (!alive) return;
+      setToast((data || []).find((e) => ['advancement', 'milestone', 'top1'].includes(e.kind)) || null);
+    });
+    supabase.from('server_events').select('id,title,description,starts_at,location')
+      .gte('starts_at', new Date().toISOString()).order('starts_at').limit(1).maybeSingle()
+      .then(({ data }) => alive && setNextEvent(data || null));
+    supabase.rpc('bnc_stat_extras').then(({ error }) => alive && !error && setHasStats(true));
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    setBoard(null);
+    const req = tab === 'play'
+      ? supabase.rpc('bnc_playtime_top', { p_period: 'all', p_limit: 5 })
+      : supabase.rpc('bnc_stat_top', { p_stat: tab, p_limit: 5 });
+    req.then(({ data }) => {
+      if (!alive) return;
+      const rows = (data || []).map((r) => ({ name: r.mc_username, value: Number(tab === 'play' ? r.seconds : r.value) || 0 }));
+      setBoard(rows);
+      rows.slice(3).forEach((r) => {
+        supabase.rpc('bnc_player_clan', { p_name: r.name })
+          .then(({ data: c }) => alive && setClans((m) => ({ ...m, [r.name]: c?.name || null })), () => {});
+      });
+    });
+    return () => { alive = false; };
+  }, [tab]);
+
+  // Phím 1–7 chuyển trang như hotbar trong game
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || e.target.isContentEditable) return;
+      const i = Number(e.key) - 1;
+      const item = HOTBAR[i];
+      if (!item || i === 0) return;
+      if (item.discord) window.open(discord, '_blank', 'noopener');
+      else navigate(item.to);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navigate, discord]);
 
   const copyIp = () => {
     copy(ip, `Đã sao chép IP: ${ip}`);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    setTimeout(() => setCopied(false), 1800);
   };
 
-  const latestNews = (news || []).slice(0, 3);
+  const fmt = (v) => {
+    if (tab === 'play') return formatDuration(v, { coarse: true });
+    return formatStat(STAT_CATEGORIES.find((c) => c.id === tab), v, { short: true });
+  };
+  const tabs = hasStats ? BOARD_TABS : BOARD_TABS.slice(0, 1);
+  const podium = board ? [1, 0, 2].map((i) => board[i] && { ...board[i], rank: i + 1, ped: PEDESTAL[i] }).filter(Boolean) : [];
+  const rest = board ? board.slice(3) : [];
+  const latestNews = (news || []).slice(0, 4);
+  const toastMsg = toast ? describeEvent(toast) : null;
+  const ev = nextEvent && new Date(nextEvent.starts_at).getTime() > now ? nextEvent : null;
+  const cd = ev ? countdown(new Date(ev.starts_at).getTime() - now) : null;
+  const fill = online && maxPlayers > 0 ? Math.min(18, Math.max(players > 0 ? 1 : 0, Math.round((players / maxPlayers) * 18))) : 0;
+  const heroName = weekTop?.mc_username;
+  const xpCells = useMemo(() => Array.from({ length: 18 }, (_, i) => i < fill), [fill]);
 
   return (
-    <>
+    <div className="mc-home">
       <Seo
         title="Server Minecraft Sinh Tồn Việt Nam"
         description="BuildnChill là máy chủ Minecraft Sinh Tồn Việt Nam: xây dựng, cày cuốc, chill cùng cộng đồng thân thiện. Gameplay mượt mà, cửa hàng giao vật phẩm tự động 24/7."
@@ -81,285 +206,265 @@ const Home = () => {
       />
 
       {/* ================= HERO ================= */}
-      <section className="bnc-hero">
-        <div className="container">
-          <div className="row align-items-center g-5">
-            <motion.div className="col-lg-6" initial="hidden" animate="show" variants={reveal}>
-              <Eyebrow>Máy chủ Minecraft sinh tồn · Việt Nam</Eyebrow>
-              <h1>
-                Sinh tồn cùng bạn bè.
-                <span className="muted"> Xây nên những điều đáng nhớ.</span>
-              </h1>
-              <p className="lead-text">
-                {title} là thế giới sinh tồn ổn định, công bằng và thân thiện — nơi bạn dựng nhà, lập làng
-                và cùng cộng đồng viết tiếp câu chuyện của riêng mình.
-              </p>
+      <header className="mc-hero">
+        <div className="mc-stars" />
+        <div className="mc-glow" />
+        <div className="mc-moon" />
+        <div className="mc-ridge far">{SCENE.far.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
+        <div className="mc-ridge mid">{SCENE.mid.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
+        <div className="mc-dust" aria-hidden="true">{SCENE.dust.map((d, i) => <i key={i} style={{ left: d.x, bottom: d.y, animationDelay: d.t }} />)}</div>
 
-              <div className="d-flex flex-wrap gap-2 mt-4">
-                <button className="bnc-btn bnc-btn-lg" onClick={copyIp}>
-                  {copied ? <BiCheck size={18} /> : <BiCopy size={18} />} Sao chép IP
+        <div className="container mc-hero-in">
+          <div className="mc-hero-copy">
+            <span className="mc-chip mc-slot mc-notch">
+              <span className={`mc-dot ${online ? '' : 'off'}`} /> {online ? 'Máy chủ đang mở' : 'Máy chủ đang bảo trì'} · Java {version}
+            </span>
+            <h1>Đào sâu, xây lớn,<br /><span className="g">chill</span> cùng anh em.</h1>
+            <p className="mc-lead">Máy chủ sinh tồn Việt Nam: clan, bảng xếp hạng, sự kiện mỗi tuần và cửa hàng nạp nhanh qua ví. Không cần cài mod, vào là chơi.</p>
+
+            <div className="mc-srv mc-notch">
+              <img className="mc-srv-ico" src="/img/logo.png" alt="" width="64" height="64" />
+              <div className="min-w-0">
+                <div className="mc-srv-top">
+                  <b>{title}</b>
+                  <span className="cnt mc-pf">{online ? `${players}/${maxPlayers || '?'}` : 'Bảo trì'}</span>
+                  <span className={`mc-sig ${online ? '' : 'off'}`} aria-label={online ? 'Đang online' : 'Offline'}>
+                    {[5, 8, 11, 14, 16].map((h) => <i key={h} style={{ height: h }} />)}
+                  </span>
+                </div>
+                <div className="mc-motd">
+                  <span className="a">Sinh tồn · Clan · Sự kiện mỗi tuần</span><br />
+                  <span className="b">Java {version} · Vật phẩm cửa hàng giao tự động 24/7</span>
+                </div>
+              </div>
+              <div className="mc-srv-ip">
+                <span className="ip mc-pf">{ip}</span>
+                <button type="button" className="mc-btn mc-notch" onClick={copyIp}>
+                  {copied ? <BiCheck size={18} /> : <BiCopy size={16} />} {copied ? 'Đã chép IP' : 'Chép IP'}
                 </button>
-                <Link to="/shop" className="bnc-btn bnc-btn-lg bnc-btn-ghost">
-                  Cửa hàng <BiRightArrowAlt size={18} />
-                </Link>
               </div>
+            </div>
+          </div>
 
-              <dl className="bnc-hero-meta">
-                <div><dt>Phiên bản</dt><dd>{version}</dd></div>
-                <div><dt>Trạng thái</dt><dd><span className={`dot ${online ? 'dot-green' : 'dot-red'}`} />{online ? 'Online' : 'Bảo trì'}</dd></div>
-                <div><dt>Giao hàng</dt><dd>Tự động 24/7</dd></div>
-              </dl>
-            </motion.div>
-
-            <motion.div className="col-lg-6" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.1 }}>
-              <div className="bnc-console">
-                <div className="bnc-console-head">
-                  <img src="/img/logo.png" alt="" width="36" height="36" />
-                  <div className="min-w-0">
-                    <div className="name">{title}</div>
-                    <div className="sub">Java Edition · {version}</div>
-                  </div>
-                  <span className={`bnc-live ${online ? 'on' : 'off'}`}>{online ? 'Online' : 'Bảo trì'}</span>
+          <div className="mc-player">
+            {heroName && <Link to={playerUrl(heroName)} className="mc-tag mc-pf">{heroName}</Link>}
+            <img src={bodyUrl(heroName, 300)} alt={heroName ? `Nhân vật ${heroName}` : ''} width="210" height="420" />
+            {toast && toastMsg && (
+              <Link to={playerUrl(toast.mc_username)} className="mc-adv">
+                <PixelIcon name="block" className="mc-icon" />
+                <div className="min-w-0">
+                  <small>{toastMsg.label || 'Thành tựu'} mới!</small>
+                  <span><b>{toast.mc_username}</b> {toastMsg.text}</span>
                 </div>
+              </Link>
+            )}
+            {weekTop && (
+              <div className="mc-mini mc-slot mc-notch">
+                <b className="mc-pf">#1</b>Giờ chơi tuần này · {formatDuration(weekTop.seconds, { coarse: true })}
+              </div>
+            )}
+          </div>
+        </div>
 
-                <button type="button" className="bnc-console-ip" onClick={copyIp} aria-label="Sao chép địa chỉ máy chủ">
-                  <span className="lbl">Địa chỉ máy chủ</span>
-                  <span className="val">{ip}</span>
-                  <span className="act">{copied ? <><BiCheck /> <span className="t">Đã chép</span></> : <><BiCopy /> <span className="t">Sao chép</span></>}</span>
-                </button>
+        <div className="mc-terrain" aria-hidden="true">
+          {SCENE.terrain.map((c, i) => <div key={i} className={`c ${c.k}`} style={{ backgroundColor: c.bg }} />)}
+        </div>
+      </header>
 
-                <div className="bnc-console-stats">
-                  <div>
-                    <span className="k">Người chơi</span>
-                    <span className="v">{online ? players : '—'}{online && maxPlayers > 0 && <small> / {maxPlayers}</small>}</span>
-                  </div>
-                  <div>
-                    <span className="k">Phiên bản</span>
-                    <span className="v">{version}</span>
-                  </div>
-                  <div>
-                    <span className="k">Thanh toán</span>
-                    <span className="v">VietQR · Ví</span>
-                  </div>
+      {/* ================= HOTBAR ================= */}
+      <nav className="mc-hotbar" aria-label="Lối tắt">
+        {HOTBAR.map((h, i) => {
+          const inner = (
+            <>
+              <span className="k mc-pf">{i + 1}</span>
+              <PixelIcon name={h.icon} className="mc-icon" />
+              <span className="l">{h.l}</span>
+            </>
+          );
+          return h.discord
+            ? <a key={h.l} className="mc-hb" href={discord} target="_blank" rel="noopener noreferrer">{inner}</a>
+            : <Link key={h.l} className={`mc-hb ${i === 0 ? 'on' : ''}`} to={h.to}>{inner}</Link>;
+        })}
+      </nav>
+
+      {/* ================= TÍNH NĂNG + SỰ KIỆN ================= */}
+      <section className="mc-band" id="features">
+        <div className="container">
+          <h2 className="mc-h2">Có gì ở {title}</h2>
+          <p className="mc-sub">Một thế giới sinh tồn giữ nguyên chất vanilla, thêm vừa đủ tính năng để chơi lâu dài cùng bạn bè.</p>
+          <div className="mc-bento">
+            <div className="mc-feat big mc-slot">
+              <PixelIcon name="pick" className="mc-icon" />
+              <h3>Sinh tồn thuần, giữ nhà an toàn</h3>
+              <p>Gameplay gần vanilla, bảo vệ đất chống phá nhà, kinh tế do người chơi tự vận hành. Mọi giờ chơi, khối đã đào và thành tựu được ghi lại trên hồ sơ web của bạn.</p>
+              <div className="mc-facts">
+                <div><b className="mc-pf">{version}</b>Phiên bản Java</div>
+                <div><b className="mc-pf">24/7</b>Máy chủ chạy</div>
+                <div><b className="mc-pf">0</b>Mod cần cài</div>
+              </div>
+            </div>
+            {FEATURES.map((f) => (
+              <Link key={f.t} to={f.to} className="mc-feat mc-slot">
+                <PixelIcon name={f.icon} className="mc-icon" />
+                <h3>{f.t}</h3>
+                <p>{f.d}</p>
+              </Link>
+            ))}
+          </div>
+
+          {nextEvent !== undefined && (
+            <Link to={ev ? `/events#${ev.id}` : '/events'} className="mc-event">
+              <div className="min-w-0">
+                <span className="mc-kind ember">{ev ? 'Sự kiện sắp diễn ra' : 'Sự kiện'}</span>
+                <h3>{ev ? ev.title : 'Chưa có sự kiện mới'}</h3>
+                <p>
+                  {ev
+                    ? <>{new Date(ev.starts_at).toLocaleString('vi-VN', { weekday: 'long', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}{ev.location ? ` · ${ev.location}` : ''}{ev.description ? `. ${plainText(ev.description).slice(0, 140)}` : ''}</>
+                    : 'Theo dõi trang Sự kiện hoặc Discord để không bỏ lỡ hoạt động tiếp theo.'}
+                </p>
+              </div>
+              {cd && (
+                <div className="mc-count" role="timer" aria-label={`Còn ${cd.d} ngày ${cd.h} giờ ${cd.m} phút`}>
+                  {[['Ngày', cd.d], ['Giờ', cd.h], ['Phút', cd.m], ['Giây', cd.s]].map(([l, v]) => (
+                    <div key={l}><b className="mc-pf">{String(v).padStart(2, '0')}</b><small>{l}</small></div>
+                  ))}
                 </div>
-
-                {online && serverStatus?.hasPlayerList && <OnlinePlayers names={serverStatus.onlinePlayers || []} />}
-
-                <div className="bnc-console-feed">
-                  <div className="feed-head">
-                    <span>Giao dịch gần đây</span>
-                    <Link to="/shop">Cửa hàng <BiRightArrowAlt /></Link>
-                  </div>
-                  {recent.length === 0 ? (
-                    <div className="feed-empty">Chưa có giao dịch nào — hãy là người đầu tiên.</div>
-                  ) : (
-                    <ul>
-                      {recent.slice(0, 5).map((r, i) => (
-                        <li key={`${r.mc_username}-${i}`}>
-                          <img src={mcHead(r.mc_username, 32)} alt="" loading="lazy" width="24" height="24" />
-                          <Link to={`/player/${encodeURIComponent(r.mc_username)}`} className="who">{r.mc_username}</Link>
-                          <span className="what">{r.product}</span>
-                          <span className="when">{timeAgo(r.created_at)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= ABOUT ================= */}
-      <section className="bnc-section" id="about-us">
-        <div className="container">
-          <div className="row align-items-center g-5">
-            <motion.div className="col-lg-6" {...inView}>
-              <Eyebrow index="01">Về {title}</Eyebrow>
-              <h2 className="bnc-heading">Một máy chủ được vận hành nghiêm túc, cho những người chơi yêu sinh tồn.</h2>
-              <p className="bnc-sub">
-                Chúng tôi giữ trải nghiệm thuần sinh tồn, bổ sung vừa đủ plugin để mọi thứ công bằng và dễ chịu:
-                bảo vệ đất, kinh tế người chơi, sự kiện định kỳ và đội ngũ hỗ trợ luôn có mặt.
-              </p>
-              <div className="d-flex flex-wrap gap-2 mt-4">
-                <Link to="/about" className="bnc-btn bnc-btn-ghost">Tìm hiểu thêm <BiRightArrowAlt /></Link>
-                <Link to="/rules" className="bnc-btn bnc-btn-text">Luật máy chủ <BiRightArrowAlt /></Link>
-              </div>
-            </motion.div>
-            <motion.div className="col-lg-6" {...inView} custom={1}>
-              <figure className="bnc-frame">
-                <img src={gallery[0]?.image_url || '/img/banner-christmas.jpg'} alt={`Thế giới ${title}`} loading="lazy" />
-              </figure>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= FEATURES ================= */}
-      <section className="bnc-section bnc-section-line">
-        <div className="container">
-          <div className="row g-4 align-items-end mb-5">
-            <div className="col-lg-7">
-              <Eyebrow index="02">Trải nghiệm</Eyebrow>
-              <h2 className="bnc-heading mb-0">Mọi thứ bạn cần cho một hành trình sinh tồn trọn vẹn.</h2>
-            </div>
-          </div>
-          <div className="bnc-feature-grid">
-            {FEATURES.map((f, i) => {
-              const Icon = ICONS[f.icon] || BiRocket;
-              return (
-                <motion.div className="bnc-feature" key={f.title} custom={i} {...inView}>
-                  <Icon size={22} className="ico" />
-                  <h3>{f.title}</h3>
-                  <p>{f.text}</p>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ================= HOW TO JOIN ================= */}
-      <section className="bnc-section bnc-section-line">
-        <div className="container">
-          <div className="row g-5">
-            <div className="col-lg-4">
-              <Eyebrow index="03">Bắt đầu</Eyebrow>
-              <h2 className="bnc-heading">Vào máy chủ trong ba bước.</h2>
-              <p className="bnc-sub mb-4">Không cần mod, không cần cài thêm gì — chỉ cần Minecraft Java.</p>
-              <button type="button" className="bnc-ip-inline" onClick={copyIp}>
-                <span className="val">{ip}</span>
-                <span className="act">{copied ? <BiCheck /> : <BiCopy />}</span>
-              </button>
-            </div>
-            <div className="col-lg-8">
-              <ol className="bnc-steps-list">
-                {HOW_TO_JOIN.map((s, i) => (
-                  <motion.li key={s.title} custom={i} {...inView}>
-                    <span className="n">{String(i + 1).padStart(2, '0')}</span>
-                    <div>
-                      <h3>{s.title}</h3>
-                      <p>{s.text}</p>
-                    </div>
-                  </motion.li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= SHOP HIGHLIGHT ================= */}
-      {products.length > 0 && (
-        <section className="bnc-section bnc-section-line">
-          <div className="container">
-            <div className="bnc-section-head">
-              <div>
-                <Eyebrow index="04">Cửa hàng</Eyebrow>
-                <h2 className="bnc-heading mb-0">Vật phẩm nổi bật</h2>
-              </div>
-              <Link to="/shop" className="bnc-btn bnc-btn-ghost"><BiStore /> Xem tất cả</Link>
-            </div>
-            <div className="row g-3 g-lg-4">
-              {products.map((p, i) => (
-                <motion.div className="col-6 col-lg-3" key={p.id} custom={i} {...inView}>
-                  <Link to={`/shop?product=${p.id}`} className="bnc-card bnc-card-hover bnc-product text-white">
-                    <div className="bnc-product-media">
-                      <img src={p.image_url || '/img/logo.png'} alt={p.name} loading="lazy" />
-                    </div>
-                    <h3 className="text-truncate">{p.name}</h3>
-                    {plainText(p.description) && <div className="desc">{plainText(p.description)}</div>}
-                    <div className="d-flex align-items-center justify-content-between mt-auto pt-2">
-                      <span className="bnc-price">{formatVnd(p.price)}</span>
-                      <BiRightArrowAlt className="text-dim" size={20} />
-                    </div>
-                  </Link>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ================= CỘNG ĐỒNG ================= */}
-      <HomeCommunity Eyebrow={Eyebrow} />
-
-      {/* ================= NEWS ================= */}
-      <section className="bnc-section bnc-section-line">
-        <div className="container">
-          <div className="bnc-section-head">
-            <div>
-              <Eyebrow index={products.length > 0 ? '05' : '04'}>Tin tức</Eyebrow>
-              <h2 className="bnc-heading mb-0">Cập nhật & sự kiện</h2>
-            </div>
-            <Link to="/news" className="bnc-btn bnc-btn-ghost">Tất cả tin tức <BiRightArrowAlt /></Link>
-          </div>
-          {latestNews.length === 0 ? (
-            <div className="bnc-card bnc-empty">Chưa có bài viết nào.</div>
-          ) : (
-            <div className="row g-3 g-lg-4">
-              {latestNews.map((post, i) => (
-                <motion.div className="col-md-6 col-lg-4" key={post.id} custom={i} {...inView}>
-                  <Link to={`/news/${post.slug || post.id}`} className="bnc-card bnc-card-hover bnc-post text-white">
-                    <div className="bnc-post-img">
-                      <img src={post.image || '/img/blog-cover.jpg'} alt={post.title} loading="lazy" />
-                    </div>
-                    <div className="bnc-post-body">
-                      <div className="bnc-post-meta">{new Date(post.date || post.created_at).toLocaleDateString('vi-VN')}</div>
-                      <h3>{post.title}</h3>
-                      <p>{post.description}</p>
-                      <span className="bnc-post-link">Đọc tiếp <BiRightArrowAlt /></span>
-                    </div>
-                  </Link>
-                </motion.div>
-              ))}
-            </div>
+              )}
+            </Link>
           )}
         </div>
       </section>
 
-      {/* ================= GALLERY (ảnh do admin quản lý) ================= */}
-      {gallery.length > 1 && (
-        <section className="bnc-section bnc-section-line">
-          <div className="container">
-            <div className="bnc-section-head">
-              <div>
-                <Eyebrow>Thư viện</Eyebrow>
-                <h2 className="bnc-heading mb-0">Khoảnh khắc trong game</h2>
+      {/* ================= CỬA HÀNG ================= */}
+      {products.length > 0 && (
+        <>
+          <div className="mc-edge" aria-hidden="true">{SCENE.edge.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
+          <section className="mc-band alt" id="shop">
+            <div className="container">
+              <div className="mc-head">
+                <div><h2 className="mc-h2">Cửa hàng</h2><p className="mc-sub mb-0">Nạp ví một lần, mua trên web, vật phẩm về thẳng trong game.</p></div>
+                <Link to="/shop" className="mc-btn ghost mc-notch">Xem tất cả</Link>
+              </div>
+              <div className="mc-shop">
+                {products.map((p, i) => {
+                  const perks = perksOf(p.description);
+                  const isHot = hot && hot === p.name;
+                  return (
+                    <Link key={p.id} to={`/shop?product=${p.id}`} className={`mc-item ${isHot ? 'hot' : ''}`}>
+                      {isHot && <span className="mc-ribbon">Bán chạy</span>}
+                      <div className="mc-art">
+                        {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <PixelIcon name={SHOP_ICONS[i % 4]} className="mc-icon" />}
+                      </div>
+                      <h3>{p.name}</h3>
+                      {cats[p.category_id] && <span className="mc-rar">{cats[p.category_id]}</span>}
+                      {perks.list
+                        ? <ul>{perks.list.map((k) => <li key={k}>{k}</li>)}</ul>
+                        : perks.text && <p className="mc-desc">{perks.text}</p>}
+                      <div className="mc-price">
+                        <b className="mc-pf">{p.display_price || formatVnd(p.price)}</b>
+                        <span className="mc-btn mc-notch">Mua</span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
-            <div className="bnc-gallery">
-              {gallery.slice(0, 6).map((g, i) => (
-                <motion.figure key={g.id || g.image_url} className="bnc-frame" custom={i} {...inView}>
-                  <img src={g.image_url} alt={`Ảnh trong game ${i + 1}`} loading="lazy" />
-                </motion.figure>
-              ))}
-            </div>
-          </div>
-        </section>
+          </section>
+        </>
       )}
 
-      {/* ================= CTA ================= */}
-      <section className="bnc-section pt-0">
-        <div className="container">
-          <div className="bnc-cta">
-            <div>
-              <h2>Tham gia cộng đồng {title}</h2>
-              <p>Thông báo sự kiện, hỗ trợ nhanh từ đội ngũ quản trị và hàng trăm người chơi đang chờ bạn trên Discord.</p>
+      {/* ================= XẾP HẠNG + TIN TỨC ================= */}
+      <section className="mc-band" id="bxh">
+        <div className="container mc-two">
+          <div className="mc-panel mc-slot">
+            <div className="mc-head mb-3">
+              <h2 className="mc-h2 sm">Bảng xếp hạng</h2>
+              <Link to="/leaderboard" className="mc-more">Xem đầy đủ</Link>
             </div>
-            <div className="d-flex flex-wrap gap-2">
-              <a href={discord} target="_blank" rel="noopener noreferrer" className="bnc-btn bnc-btn-lg">
-                <FaDiscord size={18} /> Vào Discord
-              </a>
-              <button type="button" className="bnc-btn bnc-btn-lg bnc-btn-ghost" onClick={copyIp}>
-                <BiCopy size={18} /> {ip}
-              </button>
+            {tabs.length > 1 && (
+              <div className="mc-tabs" role="tablist" aria-label="Mục xếp hạng">
+                {tabs.map((t) => (
+                  <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
+                ))}
+              </div>
+            )}
+            {board === null ? (
+              <div className="mc-podium skel" aria-busy="true"><div /><div /><div /></div>
+            ) : board.length === 0 ? (
+              <p className="mc-empty">Chưa có dữ liệu xếp hạng. Vào game chơi để ghi tên mình lên đây!</p>
+            ) : (
+              <>
+                <div className="mc-podium">
+                  {podium.map((p) => (
+                    <Link key={p.name} to={playerUrl(p.name)} className="mc-pod">
+                      <img src={bodyUrl(p.name, 150)} alt="" loading="lazy" width="75" height="150" />
+                      <span className="nm">{p.name}</span>
+                      <span className="v mc-pf">{fmt(p.value)}</span>
+                      <div className="mc-ped mc-pf" style={{ height: p.ped[1], background: p.ped[0] }}>{p.rank}</div>
+                    </Link>
+                  ))}
+                </div>
+                {rest.map((r, i) => (
+                  <Link key={r.name} to={playerUrl(r.name)} className="mc-row">
+                    <span className="rk mc-pf">{i + 4}</span>
+                    <img src={helmUrl(r.name, 64)} alt="" loading="lazy" width="40" height="40" />
+                    <div className="nm">{r.name}<small>{clans[r.name] ? `Clan ${clans[r.name]}` : 'Chưa có clan'}</small></div>
+                    <span className="v mc-pf">{fmt(r.value)}</span>
+                  </Link>
+                ))}
+              </>
+            )}
+          </div>
+
+          <div id="news">
+            <div className="mc-head mb-3">
+              <h2 className="mc-h2 sm">Tin tức</h2>
+              <Link to="/news" className="mc-more">Tất cả tin</Link>
             </div>
+            {latestNews.length === 0 ? (
+              <p className="mc-empty">Chưa có bài viết nào.</p>
+            ) : (
+              <div className="mc-news">
+                {latestNews.map((post) => {
+                  const d = new Date(post.date || post.created_at);
+                  return (
+                    <Link key={post.id} to={`/news/${post.slug || post.id}`} className="mc-post mc-slot">
+                      <div className="mc-date"><b className="mc-pf">{String(d.getDate()).padStart(2, '0')}</b><small>Th{d.getMonth() + 1}</small></div>
+                      <div className="min-w-0">
+                        <span className="mc-kind">{post.category || 'Tin tức'}</span>
+                        <h3>{post.title}</h3>
+                        {post.description && <p>{post.description}</p>}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </section>
-    </>
+
+      {/* ================= CTA ================= */}
+      <section className="mc-band mc-cta">
+        <div className="container mc-cta-in">
+          <div>
+            <h2 className="mc-h2">Thế giới đang chờ bạn đặt khối đầu tiên.</h2>
+            <p className="mc-sub mb-0">Tham gia Discord để nhận thông báo sự kiện, tìm clan và hỏi admin trực tiếp.</p>
+            <div className="mc-xp">
+              <div className="bar">{xpCells.map((f, i) => <i key={i} className={f ? 'f' : ''} />)}</div>
+              <small>
+                <span>{online ? 'Người chơi đang online' : 'Máy chủ đang bảo trì'}</span>
+                {online && <b className="mc-pf">{players}{maxPlayers ? `/${maxPlayers}` : ''}</b>}
+              </small>
+            </div>
+          </div>
+          <div className="mc-cta-act">
+            <button type="button" className="mc-btn mc-notch" onClick={copyIp}>{copied ? <BiCheck size={18} /> : <BiCopy size={16} />} {copied ? 'Đã chép IP' : 'Chép IP'}</button>
+            <a className="mc-btn discord mc-notch" href={discord} target="_blank" rel="noopener noreferrer"><FaDiscord size={18} /> Vào Discord</a>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 };
 
