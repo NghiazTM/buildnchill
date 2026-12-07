@@ -26,12 +26,26 @@
 @media (max-width: 991.98px) {
   .bnc-admin-side { display: none; }
   .bnc-admin-main { padding: 1rem 16px 3rem; }
+  /* Điện thoại: ô chọn mục (danh sách thả xuống) + nút đăng xuất */
   .bnc-admin-mobilebar {
-    display: flex; gap: .4rem; overflow-x: auto; padding: .7rem 16px; background: var(--bnc-bg-deep);
-    border-bottom: 1px solid var(--bnc-border); scrollbar-width: none; position: sticky; top: 76px; z-index: 20;
+    display: flex; gap: .5rem; align-items: stretch; padding: .65rem 16px; background: var(--bnc-bg-deep);
+    border-bottom: 1px solid var(--bnc-border); position: sticky; top: var(--bnc-header-h, 69px); z-index: 20;
   }
-  .bnc-admin-mobilebar::-webkit-scrollbar { display: none; }
-  .bnc-admin-mobilebar .bnc-admin-tab { width: auto; flex-shrink: 0; white-space: nowrap; padding: .5rem .8rem; font-size: .78rem; }
+  .bnc-admin-mobilebar .pick { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+  .bnc-admin-mobilebar select {
+    appearance: none; -webkit-appearance: none; width: 100%; height: 44px; padding: 0 2.4rem 0 2.6rem;
+    background: var(--bnc-surface); color: var(--bnc-text); border: 1px solid var(--bnc-border-strong); border-radius: 10px;
+    font: inherit; font-weight: 600; font-size: 16px; text-overflow: ellipsis;
+  }
+  .bnc-admin-mobilebar select:focus-visible { outline: 2px solid var(--bnc-accent); outline-offset: 1px; }
+  .bnc-admin-mobilebar .ic { position: absolute; left: .85rem; color: var(--bnc-accent); pointer-events: none; }
+  .bnc-admin-mobilebar .chev { position: absolute; right: .8rem; color: var(--bnc-muted); pointer-events: none; }
+  .bnc-admin-mobilebar .dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--bnc-red); pointer-events: none; }
+  .bnc-admin-mobilebar .out {
+    display: inline-flex; align-items: center; gap: .35rem; height: 44px; padding: 0 .85rem; flex-shrink: 0;
+    background: transparent; color: var(--bnc-red); border: 1px solid var(--bnc-border-strong); border-radius: 10px; font-weight: 600; font-size: .85rem;
+  }
+  @media (max-width: 380px) { .bnc-admin-mobilebar .out span { display: none; } }
   .bnc-admin { flex-direction: column; }
 }
 
@@ -104,7 +118,22 @@
   .bnc-chart { gap: .3rem; }
 }
 
-/* Bảng admin: trên mobile cho cuộn ngang thay vì bóp cột (min-width trên td bị trình duyệt bỏ qua) */
+/* Bảng admin trên điện thoại: mỗi dòng thành một thẻ, mỗi ô có nhãn cột (data-label gắn trong Admin.jsx) */
 @media (max-width: 767.98px) {
-  .bnc-admin-table { min-width: 680px; }
+  .bnc-admin-table, .bnc-admin-table tbody, .bnc-admin-table tr, .bnc-admin-table td { display: block; width: 100%; }
+  .bnc-admin-table thead { display: none; }
+  .bnc-admin-table tbody tr { border: 1px solid var(--bnc-border); border-radius: 12px; margin: .6rem 0; padding: .35rem 0; background: var(--bnc-surface); }
+  .bnc-admin-table tbody tr:first-child { margin-top: 0; }
+  .bnc-admin-table tbody tr:hover td { background: transparent; }
+  .bnc-admin-table td {
+    display: flex; align-items: center; justify-content: space-between; gap: .9rem; min-width: 0 !important;
+    padding: .45rem .9rem; border: 0 !important; white-space: normal; text-align: right !important; overflow-wrap: anywhere;
+  }
+  .bnc-admin-table td::before { content: attr(data-label); flex-shrink: 0; max-width: 42%; text-align: left; color: var(--bnc-dim); font-size: .78rem; font-weight: 500; }
+  .bnc-admin-table td[data-label=""]::before, .bnc-admin-table td:not([data-label])::before { display: none; }
+  .bnc-admin-table td[data-label=""] { justify-content: flex-start; }
+  .bnc-admin-table td[data-full] { justify-content: center; text-align: center !important; }
+  .bnc-admin-table td > .d-flex, .bnc-admin-table td > div { justify-content: flex-end; flex-wrap: wrap; }
+  .bnc-admin-table td[data-label=""] > .d-flex, .bnc-admin-table td[data-label=""] > div { justify-content: flex-start; }
+  .table-responsive:has(> .bnc-admin-table) { overflow: visible; }
 }

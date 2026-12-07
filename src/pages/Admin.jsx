@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../supabaseClient';
@@ -18,7 +18,7 @@ import { Seo, StatusBadge, useToast } from '../components/ui';
 import { ORDER_STATUS, formatVnd, mcHead } from '../lib/api';
 import '../styles/admin.css';
 import {
-  BiBarChart, BiNews, BiServer, BiCog, BiPlus, BiTrash, BiLogOutCircle, BiCheckCircle, BiEnvelope,
+  BiBarChart, BiChevronDown, BiNews, BiServer, BiCog, BiPlus, BiTrash, BiLogOutCircle, BiCheckCircle, BiEnvelope,
   BiCheck, BiImage, BiShoppingBag, BiUser, BiShow, BiWallet, BiCreditCard, BiRefresh, BiX,
   BiCategory, BiPackage, BiErrorCircle, BiTime, BiEdit, BiBuildingHouse, BiCalendarEvent,
 } from 'react-icons/bi';
@@ -43,6 +43,31 @@ const Admin = () => {
   } = useData();
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const mainRef = useRef(null);
+
+  // Điện thoại: bảng hiển thị dạng thẻ — gắn tên cột (data-label) vào từng ô để CSS in nhãn
+  useEffect(() => {
+    const root = mainRef.current;
+    if (!root) return undefined;
+    const label = () => {
+      root.querySelectorAll('table.bnc-admin-table').forEach((table) => {
+        const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+        table.querySelectorAll('tbody tr').forEach((tr) => {
+          let col = 0;
+          [...tr.children].forEach((td) => {
+            const span = td.colSpan || 1;
+            if (span > 1) { if (!td.hasAttribute('data-full')) td.setAttribute('data-full', ''); }
+            else if (td.getAttribute('data-label') !== (heads[col] || '')) td.setAttribute('data-label', heads[col] || '');
+            col += span;
+          });
+        });
+      });
+    };
+    label();
+    const mo = new MutationObserver(label);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
   const [showModal, setShowModal] = useState(false);
   const [editingPost, setEditingPost] = useState(null);
   const [formData, setFormData] = useState({
@@ -356,10 +381,24 @@ const Admin = () => {
       </aside>
 
       <nav className="bnc-admin-mobilebar" aria-label="Menu quản trị">
-        {allTabs.map((t) => <TabButton key={t.id} tab={t} />)}
+        <div className="pick">
+          {(() => { const Cur = allTabs.find((t) => t.id === activeTab)?.icon || BiBarChart; return <Cur size={18} className="ic" aria-hidden="true" />; })()}
+          <select value={activeTab} onChange={(e) => { setActiveTab(e.target.value); window.scrollTo({ top: 0 }); }} aria-label="Chọn mục quản trị">
+            {groups.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.tabs.map((t) => <option key={t.id} value={t.id}>{t.label}{t.count > 0 ? ` (${t.count})` : ''}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <BiChevronDown size={18} className="chev" aria-hidden="true" />
+          {allTabs.some((t) => t.count > 0) && <span className="dot" aria-hidden="true" />}
+        </div>
+        <button type="button" className="out" onClick={handleLogout} aria-label="Đăng xuất">
+          <BiLogOutCircle size={19} /> <span>Đăng xuất</span>
+        </button>
       </nav>
 
-      <div className="bnc-admin-main">
+      <div className="bnc-admin-main" ref={mainRef}>
         <motion.div key={activeTab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
           {activeTab === 'dashboard' && (
             <div>
