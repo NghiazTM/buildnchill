@@ -109,9 +109,10 @@ const badgesFor = (p) => {
 
 const skinData = async (name) => {
   const clean = String(name).replace(/^[.*]/, '');
+  // minotar.net: ảnh thân trước 270x540 đúng kích thước vẽ (mc-heads.net từng trả nhầm Steve)
   for (const n of [clean, 'MHF_Steve']) {
     try {
-      const buf = await fetchBuf(`https://mc-heads.net/body/${encodeURIComponent(n)}/330`, 4500);
+      const buf = await fetchBuf(`https://minotar.net/armor/body/${encodeURIComponent(n)}/270.png`, 4500);
       return `data:image/png;base64,${buf.toString('base64')}`;
     } catch { /* thử ảnh mặc định */ }
   }
@@ -183,7 +184,7 @@ export const renderPlayerCard = async (profile, { serverIp = 'buildnchill.id.vn'
       h('div', { color: '#a8a29e' }, site)),
 
     // Skin
-    skin ? img(skin, { position: 'absolute', right: 84, bottom: 36, height: 540, width: 225 }) : null);
+    skin ? img(skin, { position: 'absolute', right: 62, bottom: 40, height: 540, width: 270, imageRendering: 'pixelated' }) : null);
 
   const svg = await satori(tree, { width: W, height: H, fonts });
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();

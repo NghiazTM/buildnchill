@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { mcBody } from '../lib/api';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BiLink, BiTransfer } from 'react-icons/bi';
 import { supabase } from '../supabaseClient';
@@ -8,7 +9,7 @@ import { formatDuration, isMcName } from '../lib/playtime';
 import { MILESTONES, milestoneProgress, fmtNum, km } from '../lib/gameStats';
 import '../styles/pages.css';
 
-const skin = (n) => `https://mc-heads.net/body/${encodeURIComponent(String(n).replace(/^[.*]/, ''))}/200`;
+const skin = (n) => mcBody(n, 100);
 
 // better: 'high' = càng cao càng tốt, 'low' = càng thấp càng tốt, null = không tính điểm
 const ROWS = [

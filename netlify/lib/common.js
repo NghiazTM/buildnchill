@@ -177,7 +177,7 @@ export const embed = ({ title, description, color = COLORS.gold, fields = [], im
   return e;
 };
 
-export const avatar = (name) => `https://mc-heads.net/avatar/${encodeURIComponent(name || 'Steve')}/64`;
+export const avatar = (name) => `https://minotar.net/helm/${encodeURIComponent(String(name || 'MHF_Steve').replace(/^[.*]/, ''))}/64.png`;
 
 // Gửi tin nhắn; trả về message id (nếu webhook hợp lệ) để có thể sửa sau
 export const discordSend = async (webhookUrl, payload) => {

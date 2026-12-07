@@ -45,8 +45,12 @@ export const notifyDiscord = (type, id) => api('discord-notify', { method: 'POST
 
 export const formatVnd = (n) => `${Math.round(Number(n || 0)).toLocaleString('vi-VN')}đ`;
 
-export const mcHead = (name, size = 64) => `https://mc-heads.net/avatar/${encodeURIComponent(name || 'Steve')}/${size}`;
-export const mcBust = (name) => `https://mc-heads.net/head/${encodeURIComponent(name || 'Steve')}/128`;
+// Ảnh skin lấy từ minotar.net (mc-heads.net từng trả nhầm skin Steve cho mọi người)
+const mcName = (name) => encodeURIComponent(String(name || 'MHF_Steve').replace(/^[.*]/, ''));
+export const mcHead = (name, size = 64) => `https://minotar.net/helm/${mcName(name)}/${size}.png`;
+export const mcBust = (name) => `https://minotar.net/cube/${mcName(name)}/128.png`;
+export const mcBody = (name, width = 120) => `https://minotar.net/armor/body/${mcName(name)}/${width}.png`;
+export const mcSkin = (name) => `https://minotar.net/skin/${mcName(name)}`;
 
 export const ORDER_STATUS = {
   pending: 'Chờ thanh toán',

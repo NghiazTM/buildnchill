@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { mcBody, mcSkin } from '../lib/api';
 
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -15,7 +16,7 @@ const SkinViewer3D = ({ name, width = 160, height = 300, alt = '' }) => {
     import('skinview3d').then(async ({ SkinViewer, IdleAnimation }) => {
       if (!alive || !canvas.current) return;
       viewer = new SkinViewer({ canvas: canvas.current, width, height, preserveDrawingBuffer: false });
-      await viewer.loadSkin(`https://mc-heads.net/skin/${encodeURIComponent(clean)}`);
+      await viewer.loadSkin(mcSkin(clean));
       if (!alive) return;
       viewer.zoom = 0.82;
       viewer.fov = 40;
@@ -33,7 +34,7 @@ const SkinViewer3D = ({ name, width = 160, height = 300, alt = '' }) => {
 
   return (
     <div className="bnc-skin3d" style={{ width, height }}>
-      <img src={`https://mc-heads.net/body/${encodeURIComponent(clean)}/240`} alt={alt} className={ready ? 'gone' : ''} width={Math.round(height * 0.42)} height={height} />
+      <img src={mcBody(clean, Math.round(height * 0.5))} alt={alt} className={ready ? 'gone' : ''} width={Math.round(height * 0.42)} height={height} />
       <canvas ref={canvas} className={ready ? 'on' : ''} aria-label={ready ? `${alt} (kéo để xoay)` : undefined} role="img" />
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { mcBody } from '../lib/api';
 import { Link, useParams } from 'react-router-dom';
 import { BiArrowBack, BiLink, BiTime, BiCalendar, BiLogIn, BiTrophy, BiShoppingBag, BiJoystick, BiMedal, BiTransfer, BiImages } from 'react-icons/bi';
 import { supabase } from '../supabaseClient';
@@ -13,7 +14,7 @@ import { formatDuration, formatDate, timeAgo, isMcName } from '../lib/playtime';
 import { MILESTONES, TIERS, milestoneProgress, fmtNum, km } from '../lib/gameStats';
 import '../styles/pages.css';
 
-const skin = (n) => `https://mc-heads.net/body/${encodeURIComponent(String(n).replace(/^[.*]/, ''))}/240`;
+const skin = (n) => mcBody(n, 120);
 
 const badgesFor = (p) => {
   const b = [];
