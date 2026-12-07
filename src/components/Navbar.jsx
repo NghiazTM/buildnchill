@@ -53,6 +53,12 @@ const Navbar = () => {
   const { siteSettings, isAuthenticated, userProfile, loading, logout } = useData();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  // Điện thoại: menu tài khoản nằm cuối khung menu — tự cuộn tới để thấy Trang quản trị / Đăng xuất
+  useEffect(() => {
+    if (!menu || window.innerWidth >= 992) return undefined;
+    const t = setTimeout(() => menuRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 180);
+    return () => clearTimeout(t);
+  }, [menu]);
   const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef(null);
   const location = useLocation();

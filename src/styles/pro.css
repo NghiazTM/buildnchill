@@ -175,6 +175,11 @@ code, .bnc-code, .bnc-mono { font-family: var(--bnc-mono); }
   .bnc-nav-collapse { background: #09090b; max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 24px 48px rgba(0, 0, 0, .6); }
   .bnc-nav-link { border-radius: 0; padding: .85rem .25rem; font-size: 1rem; }
   .bnc-nav-link:hover { background: transparent; }
+  /* Menu tài khoản trên điện thoại: nằm trong khung menu (vuốt được) thay vì đè lên trang */
+  .bnc-nav-actions > .position-relative { flex: 1 1 100%; }
+  .bnc-nav-actions .bnc-user-btn { width: 100%; justify-content: flex-start; }
+  .bnc-nav-actions .bnc-user-btn > svg { margin-left: auto; }
+  .bnc-nav-actions .bnc-menu { position: static; width: 100%; min-width: 0; margin-top: .6rem; box-shadow: none; }
 }
 @media (min-width: 992px) and (max-width: 1399.98px) {
   .bnc-nav-link { padding: .5rem .55rem; font-size: .84rem; }
