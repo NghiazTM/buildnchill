@@ -24,7 +24,7 @@ import NotFound from './pages/NotFound';
 import 'react-quill/dist/quill.snow.css';
 import './styles/sunstone.css';
 import './styles/pro.css';
-import './styles/craft.css';
+import './styles/esports.css';
 
 const Admin = lazy(() => import('./pages/Admin'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));

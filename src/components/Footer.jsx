@@ -26,24 +26,24 @@ const Footer = () => {
 
   return (
     <>
-      <div className="mc-stripe" aria-hidden="true" />
-      <footer className="mc-footer">
+      <div className="es-hazard" aria-hidden="true" />
+      <footer className="es-footer">
         <div className="container">
-          <div className="mc-foot">
+          <div className="es-foot">
             <div>
               <Link to="/" className="bnc-brand mb-3">
                 <img src="/img/logo.png" alt="" width="34" height="34" />
                 <span>{title}</span>
               </Link>
               <p className="mb-3">Máy chủ Minecraft sinh tồn cộng đồng. Không liên kết với Mojang hay Microsoft.</p>
-              <button type="button" className="mc-foot-ip" onClick={() => copy(ip, 'Đã sao chép IP máy chủ')} title="Sao chép IP">
-                <span className={`mc-dot ${online ? '' : 'off'}`} />
-                <span className="mc-pf">{ip}</span>
+              <button type="button" className="es-foot-ip" onClick={() => copy(ip, 'Đã sao chép IP máy chủ')} title="Sao chép IP">
+                <span className={`es-dot ${online ? '' : 'off'}`} />
+                <span className="es-mono">{ip}</span>
                 <BiCopy />
               </button>
               <div className="d-flex gap-2 mt-3">
                 {socials.map((s) => (
-                  <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="mc-social mc-notch" aria-label={s.label}>
+                  <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="es-social" aria-label={s.label}>
                     <s.icon size={17} />
                   </a>
                 ))}
@@ -56,7 +56,7 @@ const Footer = () => {
               </div>
             ))}
           </div>
-          <div className="mc-fine">
+          <div className="es-fine">
             <span>© {new Date().getFullYear()} {title} · buildnchill.id.vn</span>
             <span>Phát triển bởi <strong className="text-accent">T-Dev29</strong>{siteSettings?.contact_email?.includes('@') ? <> · <a href={`mailto:${siteSettings.contact_email}`}>{siteSettings.contact_email}</a></> : null}</span>
           </div>

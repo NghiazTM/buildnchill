@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { BiCopy, BiCheck } from 'react-icons/bi';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BiCopy, BiCheck, BiStore, BiTrophy, BiGroup, BiCalendarEvent, BiNews, BiBookOpen, BiShieldQuarter, BiWallet, BiRightArrowAlt,
+} from 'react-icons/bi';
 import { FaDiscord } from 'react-icons/fa';
 import { useData } from '../context/DataContext';
 import { supabase } from '../supabaseClient';
@@ -9,70 +11,25 @@ import { formatVnd, plainText } from '../lib/api';
 import { formatDuration } from '../lib/playtime';
 import { STAT_CATEGORIES, formatStat } from '../lib/gameStats';
 import { countdown, describeEvent, useNow } from '../lib/community';
-import PixelIcon from '../components/PixelIcon';
 import OnlinePlayers from '../components/OnlinePlayers';
 
-// ---------- Cảnh pixel (tạo một lần, cố định theo seed) ----------
-const SCENE = (() => {
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const ridge = (n, a, b, c) => Array.from({ length: n }, (_, x) => `${Math.round(a + b * Math.sin(x / c) + 18 * Math.sin(x / 2.3 + 1.7) + rnd() * 10)}%`);
-  const COLS = 48;
-  const ROWS = 10;
-  const h = Array.from({ length: COLS }, (_, x) => Math.round(2 + 1.3 * Math.sin(x / 4.2) + 0.8 * Math.sin(x / 1.7 + 1)));
-  const cave = (x, y) => y >= 5 && y <= 7 && x >= 8 && x <= 19 && !(y === 5 && (x < 10 || x > 17));
-  const terrain = [];
-  for (let y = 0; y < ROWS; y += 1) {
-    for (let x = 0; x < COLS; x += 1) {
-      const r = rnd();
-      const depth = y - h[x];
-      if (depth < 0) { terrain.push({ k: '', bg: 'transparent' }); continue; }
-      if (cave(x, y)) {
-        const lava = y === 7 && x >= 12 && x <= 15;
-        const torch = y === 6 && (x === 9 || x === 18);
-        terrain.push({ k: lava ? 'b lit' : torch ? 'torch' : '', bg: lava ? '#ff9f2e' : '#110f0d' });
-        continue;
-      }
-      let bg = '#26231f';
-      let k = 'b';
-      if (depth === 0) bg = '#4d6b2a';
-      else if (depth === 1) bg = r < 0.5 ? '#5a3d22' : '#4e351e';
-      else {
-        bg = r < 0.33 ? '#2b2a2e' : r < 0.66 ? '#25242a' : '#1f1e23';
-        if (r > 0.85) k = 'b ore';
-        if (depth > 4 && r > 0.975) { bg = '#f2c14e'; k = 'b lit'; }
-      }
-      terrain.push({ k, bg });
-    }
-  }
-  return {
-    terrain,
-    far: ridge(64, 38, 22, 6),
-    mid: ridge(48, 24, 14, 4.5),
-    dust: Array.from({ length: 14 }, () => ({ x: `${Math.round(rnd() * 100)}%`, y: `${Math.round(20 + rnd() * 30)}%`, t: `${(-rnd() * 9).toFixed(1)}s` })),
-    edge: Array.from({ length: 48 }, (_, i) => [8, 16, 24, 16, 24, 8][i % 6]),
-  };
-})();
-
-const HOTBAR = [
-  { to: '/', l: 'Trang chủ', icon: 'block' },
-  { to: '/shop', l: 'Cửa hàng', icon: 'chest' },
-  { to: '/leaderboard', l: 'Xếp hạng', icon: 'trophy' },
-  { to: '/clans', l: 'Clan', icon: 'banner' },
-  { to: '/news', l: 'Tin tức', icon: 'scroll' },
-  { to: '/rules', l: 'Luật', icon: 'book' },
-  { discord: true, l: 'Discord', icon: 'bubble' },
+const QUICK = [
+  { to: '/shop', l: 'Cửa hàng', Icon: BiStore },
+  { to: '/leaderboard', l: 'Xếp hạng', Icon: BiTrophy },
+  { to: '/clans', l: 'Clan', Icon: BiGroup },
+  { to: '/events', l: 'Sự kiện', Icon: BiCalendarEvent },
+  { to: '/news', l: 'Tin tức', Icon: BiNews },
+  { to: '/rules', l: 'Luật', Icon: BiBookOpen },
 ];
 
 const FEATURES = [
-  { to: '/events', t: 'Sự kiện mỗi tuần', d: 'Đua đào khoáng, PvP đấu trường, xây theo chủ đề.', icon: 'sword' },
-  { to: '/leaderboard', t: 'Bảng xếp hạng', d: 'Giờ chơi, khối đã đào, thành tựu cập nhật tự động.', icon: 'trophy' },
-  { to: '/clans', t: 'Clan', d: 'Lập clan, gắn tag trước tên, cùng nhau leo hạng.', icon: 'banner' },
-  { to: '/shop', t: 'Ví và cửa hàng', d: 'Nạp một lần, mua vật phẩm ngay trên web, giao tự động.', icon: 'ingot' },
+  { to: '/events', t: 'Sự kiện mỗi tuần', d: 'Đua đào khoáng, PvP đấu trường, xây theo chủ đề.', Icon: BiCalendarEvent },
+  { to: '/leaderboard', t: 'Bảng xếp hạng', d: 'Giờ chơi, khối đã đào, thành tựu cập nhật tự động.', Icon: BiTrophy },
+  { to: '/clans', t: 'Clan', d: 'Lập clan, gắn tag trước tên, cùng nhau leo hạng.', Icon: BiGroup },
+  { to: '/shop', t: 'Ví và cửa hàng', d: 'Nạp một lần, mua vật phẩm ngay trên web, giao tự động.', Icon: BiWallet },
 ];
 
-const SHOP_ICONS = ['ingot', 'gem', 'chest', 'key'];
-const PEDESTAL = [['#f2c14e', 96], ['#cfd3d6', 70], ['#c46a3a', 52]];
+const PEDESTAL = [['gold', 96], ['silver', 70], ['bronze', 52]];
 const BOARD_TABS = [
   { id: 'play', label: 'Giờ chơi' },
   { id: 'blocks_mined', label: 'Khối đã đào' },
@@ -97,17 +54,11 @@ const SkinImg = ({ name, size, alt = '', lazy = false }) => {
 };
 const helmUrl = (n, s) => `https://minotar.net/helm/${encodeURIComponent(cleanName(n) || 'MHF_Steve')}/${s}.png`;
 const playerUrl = (n) => `/player/${encodeURIComponent(n)}`;
-
-const perksOf = (desc) => {
-  const text = plainText(desc || '');
-  const parts = text.split(/\n|•|;|(?<=\.)\s+/).map((s) => s.replace(/^[-+*\s]+/, '').replace(/\.$/, '').trim()).filter(Boolean);
-  return parts.length >= 2 ? { list: parts.slice(0, 3) } : { text };
-};
+const priceOf = (p) => p.display_price || formatVnd(p.price);
 
 const Home = () => {
   const { news, serverStatus, siteSettings } = useData();
   const copy = useCopy();
-  const navigate = useNavigate();
   const now = useNow();
   const [copied, setCopied] = useState(false);
   const [products, setProducts] = useState([]);
@@ -177,20 +128,6 @@ const Home = () => {
     return () => { alive = false; };
   }, [tab]);
 
-  // Phím 1–7 chuyển trang như hotbar trong game
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || e.target.isContentEditable) return;
-      const i = Number(e.key) - 1;
-      const item = HOTBAR[i];
-      if (!item || i === 0) return;
-      if (item.discord) window.open(discord, '_blank', 'noopener');
-      else navigate(item.to);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [navigate, discord]);
-
   const copyIp = () => {
     copy(ip, `Đã sao chép IP: ${ip}`);
     setCopied(true);
@@ -208,135 +145,112 @@ const Home = () => {
   const toastMsg = toast ? describeEvent(toast) : null;
   const ev = nextEvent && new Date(nextEvent.starts_at).getTime() > now ? nextEvent : null;
   const cd = ev ? countdown(new Date(ev.starts_at).getTime() - now) : null;
-  const fill = online && maxPlayers > 0 ? Math.min(18, Math.max(players > 0 ? 1 : 0, Math.round((players / maxPlayers) * 18))) : 0;
   const heroName = weekTop?.mc_username;
-  const xpCells = useMemo(() => Array.from({ length: 18 }, (_, i) => i < fill), [fill]);
+  const pct = online && maxPlayers > 0 ? Math.min(100, Math.round((players / maxPlayers) * 100)) : 0;
+  const featured = products.find((p) => p.name === hot) || products[0];
+  const others = products.filter((p) => p !== featured).slice(0, 3);
+  const onlineNames = serverStatus?.onlinePlayers || [];
 
   return (
-    <div className="mc-home">
+    <div className="es-home">
       <Seo
         description="BuildnChill là máy chủ Minecraft Sinh Tồn Việt Nam: xây dựng, cày cuốc, chill cùng cộng đồng thân thiện. Gameplay mượt mà, cửa hàng giao vật phẩm tự động 24/7."
         path="/"
       />
 
       {/* ================= HERO ================= */}
-      <header className="mc-hero">
-        <div className="mc-stars" />
-        <div className="mc-glow" />
-        <div className="mc-moon" />
-        <div className="mc-ridge far">{SCENE.far.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
-        <div className="mc-ridge mid">{SCENE.mid.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
-        <div className="mc-dust" aria-hidden="true">{SCENE.dust.map((d, i) => <i key={i} style={{ left: d.x, bottom: d.y, animationDelay: d.t }} />)}</div>
+      <header className="es-hero">
+        <div className="container es-hero-in">
+          <div className="es-hero-copy">
+            <span className={`es-tag ${online ? '' : 'off'}`}>{online ? 'Máy chủ đang mở' : 'Đang bảo trì'} · Java {version}</span>
+            <h1>Đào sâu, xây lớn,<br /><span>chill</span> cùng anh em.</h1>
+            <p className="es-lead">{title} là máy chủ Minecraft sinh tồn Việt Nam: clan, bảng xếp hạng, sự kiện mỗi tuần và cửa hàng nạp nhanh qua ví. Không cần cài mod, vào là chơi.</p>
 
-        <div className="container mc-hero-in">
-          <div className="mc-hero-copy">
-            <span className="mc-chip mc-slot mc-notch">
-              <span className={`mc-dot ${online ? '' : 'off'}`} /> {online ? 'Máy chủ đang mở' : 'Máy chủ đang bảo trì'} · Java {version}
-            </span>
-            <h1>Đào sâu, xây lớn,<br /><span className="g">chill</span> cùng anh em.</h1>
-            <p className="mc-lead">{title} là máy chủ Minecraft sinh tồn Việt Nam: clan, bảng xếp hạng, sự kiện mỗi tuần và cửa hàng nạp nhanh qua ví. Không cần cài mod, vào là chơi.</p>
-
-            <div className="mc-srv mc-notch">
-              <img className="mc-srv-ico" src="/img/logo.png" alt="" width="64" height="64" />
-              <div className="min-w-0">
-                <div className="mc-srv-top">
+            <div className="es-srv es-cut">
+              <div className="es-srv-top">
+                <img src="/img/logo.png" alt="" width="52" height="52" />
+                <div className="min-w-0">
                   <b>{title}</b>
-                  <span className="cnt mc-pf">{online ? `${players}/${maxPlayers || '?'}` : 'Bảo trì'}</span>
-                  <span className={`mc-sig ${online ? '' : 'off'}`} aria-label={online ? 'Đang online' : 'Offline'}>
-                    {[5, 8, 11, 14, 16].map((h) => <i key={h} style={{ height: h }} />)}
-                  </span>
+                  <span>Sinh tồn · Clan · Sự kiện mỗi tuần</span>
                 </div>
-                <div className="mc-motd">
-                  <span className="a">Sinh tồn · Clan · Sự kiện mỗi tuần</span><br />
-                  <span className="b">Java {version} · Vật phẩm cửa hàng giao tự động 24/7</span>
+                <div className="es-srv-count">
+                  <strong>{online ? players : '—'}</strong>
+                  <small>{online ? `/ ${maxPlayers || '?'} online` : 'bảo trì'}</small>
                 </div>
               </div>
-              <div className="mc-srv-ip">
-                <span className="ip mc-pf">{ip}</span>
-                <button type="button" className="mc-btn mc-notch" onClick={copyIp}>
+              <div className="es-srv-ip">
+                <code>{ip}</code>
+                <button type="button" className="es-btn" onClick={copyIp}>
                   {copied ? <BiCheck size={18} /> : <BiCopy size={16} />} {copied ? 'Đã chép IP' : 'Chép IP'}
                 </button>
               </div>
-              {online && serverStatus?.hasPlayerList && (serverStatus.onlinePlayers || []).length > 0 && (
-                <div className="mc-srv-online"><OnlinePlayers names={serverStatus.onlinePlayers} /></div>
+              {online && serverStatus?.hasPlayerList && onlineNames.length > 0 && (
+                <div className="es-srv-online"><OnlinePlayers names={onlineNames} /></div>
               )}
             </div>
           </div>
 
-          <div className="mc-player">
-            <div className="mc-player-fig">
-              {heroName && <Link to={playerUrl(heroName)} className="mc-tag mc-pf">{heroName}</Link>}
+          <div className="es-player">
+            <div className="es-player-fig">
+              {heroName && <Link to={playerUrl(heroName)} className="es-nametag">{heroName}</Link>}
               <SkinImg name={heroName} size={400} alt={heroName ? `Nhân vật ${heroName}` : ''} />
             </div>
-            <div className="mc-player-side">
+            <div className="es-player-side">
               {weekTop && (
-                <Link to={playerUrl(weekTop.mc_username)} className="mc-mini mc-slot mc-notch">
-                  <b className="mc-pf">#1</b>Giờ chơi tuần này · {formatDuration(weekTop.seconds, { coarse: true })}
+                <Link to={playerUrl(weekTop.mc_username)} className="es-stat es-cut">
+                  <strong>#1</strong>
+                  <span>Giờ chơi tuần này · {formatDuration(weekTop.seconds, { coarse: true })}</span>
                 </Link>
               )}
               {toast && toastMsg && (
-                <Link to={playerUrl(toast.mc_username)} className="mc-adv">
-                  <PixelIcon name="block" className="mc-icon" />
-                  <div className="min-w-0">
-                    <small>{toastMsg.label || 'Thành tựu'} mới!</small>
-                    <span><b>{toast.mc_username}</b> {toastMsg.text}</span>
-                  </div>
+                <Link to={playerUrl(toast.mc_username)} className="es-toast es-cut">
+                  <small>{toastMsg.label || 'Thành tựu'} mới</small>
+                  <span><b>{toast.mc_username}</b> {toastMsg.text}</span>
                 </Link>
               )}
             </div>
           </div>
         </div>
-
-        <div className="mc-terrain" aria-hidden="true">
-          {SCENE.terrain.map((c, i) => <div key={i} className={`c ${c.k}`} style={{ backgroundColor: c.bg }} />)}
-        </div>
       </header>
+      <div className="es-hazard" aria-hidden="true" />
 
-      {/* ================= HOTBAR ================= */}
-      <nav className="mc-hotbar" aria-label="Lối tắt">
-        {HOTBAR.map((h, i) => {
-          const inner = (
-            <>
-              <span className="k mc-pf">{i + 1}</span>
-              <PixelIcon name={h.icon} className="mc-icon" />
-              <span className="l">{h.l}</span>
-            </>
-          );
-          return h.discord
-            ? <a key={h.l} className="mc-hb" href={discord} target="_blank" rel="noopener noreferrer">{inner}</a>
-            : <Link key={h.l} className={`mc-hb ${i === 0 ? 'on' : ''}`} to={h.to}>{inner}</Link>;
-        })}
+      {/* ================= LỐI TẮT ================= */}
+      <nav className="container es-quick" aria-label="Lối tắt">
+        {QUICK.map(({ to, l, Icon }) => (
+          <Link key={to} to={to}><Icon size={20} /> {l}</Link>
+        ))}
+        <a href={discord} target="_blank" rel="noopener noreferrer" className="discord"><FaDiscord size={19} /> Discord</a>
       </nav>
 
       {/* ================= TÍNH NĂNG + SỰ KIỆN ================= */}
-      <section className="mc-band" id="features">
+      <section className="es-band">
         <div className="container">
-          <h2 className="mc-h2">Có gì ở {title}</h2>
-          <p className="mc-sub">Một thế giới sinh tồn giữ nguyên chất vanilla, thêm vừa đủ tính năng để chơi lâu dài cùng bạn bè.</p>
-          <div className="mc-bento">
-            <div className="mc-feat big mc-slot">
-              <PixelIcon name="pick" className="mc-icon" />
+          <h2 className="es-h2">Có gì ở <span>{title}</span></h2>
+          <p className="es-sub">Một thế giới sinh tồn giữ nguyên chất vanilla, thêm vừa đủ tính năng để chơi lâu dài cùng bạn bè.</p>
+          <div className="es-bento">
+            <div className="es-feat big es-cut">
+              <span className="es-ico"><BiShieldQuarter size={26} /></span>
               <h3>Sinh tồn thuần, giữ nhà an toàn</h3>
               <p>Gameplay gần vanilla, bảo vệ đất chống phá nhà, kinh tế do người chơi tự vận hành. Mọi giờ chơi, khối đã đào và thành tựu được ghi lại trên hồ sơ web của bạn.</p>
-              <div className="mc-facts">
-                <div><b className="mc-pf">{version}</b>Phiên bản Java</div>
-                <div><b className="mc-pf">24/7</b>Máy chủ chạy</div>
-                <div><b className="mc-pf">0</b>Mod cần cài</div>
+              <div className="es-facts">
+                <div><strong>{version}</strong>Phiên bản Java</div>
+                <div><strong>24/7</strong>Máy chủ chạy</div>
+                <div><strong>0</strong>Mod cần cài</div>
               </div>
             </div>
-            {FEATURES.map((f) => (
-              <Link key={f.t} to={f.to} className="mc-feat mc-slot">
-                <PixelIcon name={f.icon} className="mc-icon" />
-                <h3>{f.t}</h3>
-                <p>{f.d}</p>
+            {FEATURES.map(({ to, t, d, Icon }) => (
+              <Link key={t} to={to} className="es-feat es-cut">
+                <span className="es-ico"><Icon size={24} /></span>
+                <h3>{t}</h3>
+                <p>{d}</p>
               </Link>
             ))}
           </div>
 
           {nextEvent !== undefined && (
-            <Link to={ev ? `/events#${ev.id}` : '/events'} className="mc-event">
+            <Link to={ev ? `/events#${ev.id}` : '/events'} className="es-event es-cut">
               <div className="min-w-0">
-                <span className="mc-kind ember">{ev ? 'Sự kiện sắp diễn ra' : 'Sự kiện'}</span>
+                <span className="es-tag ember">{ev ? 'Sự kiện sắp diễn ra' : 'Sự kiện'}</span>
                 <h3>{ev ? ev.title : 'Chưa có sự kiện mới'}</h3>
                 <p>
                   {ev
@@ -345,9 +259,9 @@ const Home = () => {
                 </p>
               </div>
               {cd && (
-                <div className="mc-count" role="timer" aria-label={`Còn ${cd.d} ngày ${cd.h} giờ ${cd.m} phút`}>
+                <div className="es-count" role="timer" aria-label={`Còn ${cd.d} ngày ${cd.h} giờ ${cd.m} phút`}>
                   {[['Ngày', cd.d], ['Giờ', cd.h], ['Phút', cd.m], ['Giây', cd.s]].map(([l, v]) => (
-                    <div key={l}><b className="mc-pf">{String(v).padStart(2, '0')}</b><small>{l}</small></div>
+                    <div key={l}><strong>{String(v).padStart(2, '0')}</strong><small>{l}</small></div>
                   ))}
                 </div>
               )}
@@ -357,102 +271,104 @@ const Home = () => {
       </section>
 
       {/* ================= CỬA HÀNG ================= */}
-      {products.length > 0 && (
-        <>
-          <div className="mc-edge" aria-hidden="true">{SCENE.edge.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
-          <section className="mc-band alt" id="shop">
-            <div className="container">
-              <div className="mc-head">
-                <div><h2 className="mc-h2">Cửa hàng</h2><p className="mc-sub mb-0">Nạp ví một lần, mua trên web, vật phẩm về thẳng trong game.</p></div>
-                <Link to="/shop" className="mc-btn ghost mc-notch">Xem tất cả</Link>
-              </div>
-              <div className="mc-shop">
-                {products.map((p, i) => {
-                  const perks = perksOf(p.description);
-                  const isHot = hot && hot === p.name;
-                  return (
-                    <Link key={p.id} to={`/shop?product=${p.id}`} className={`mc-item ${isHot ? 'hot' : ''}`}>
-                      {isHot && <span className="mc-ribbon">Bán chạy</span>}
-                      <div className="mc-art">
-                        {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <PixelIcon name={SHOP_ICONS[i % 4]} className="mc-icon" />}
-                      </div>
-                      <h3>{p.name}</h3>
-                      {cats[p.category_id] && <span className="mc-rar">{cats[p.category_id]}</span>}
-                      {perks.list
-                        ? <ul>{perks.list.map((k) => <li key={k}>{k}</li>)}</ul>
-                        : perks.text && <p className="mc-desc">{perks.text}</p>}
-                      <div className="mc-price">
-                        <b className="mc-pf">{p.display_price || formatVnd(p.price)}</b>
-                        <span className="mc-btn mc-notch">Mua</span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
+      {featured && (
+        <section className="es-band alt">
+          <div className="container">
+            <div className="es-head">
+              <div><h2 className="es-h2">Cửa hàng</h2><p className="es-sub mb-0">Nạp ví một lần, mua trên web, vật phẩm về thẳng trong game.</p></div>
+              <Link to="/shop" className="es-btn dark">Xem tất cả <BiRightArrowAlt size={18} /></Link>
             </div>
-          </section>
-        </>
+
+            <Link to={`/shop?product=${featured.id}`} className="es-feature es-cut">
+              <div className="es-feature-copy">
+                <span className="es-tag ember">{hot === featured.name ? 'Bán chạy' : 'Nổi bật'}</span>
+                <h3>{featured.name}</h3>
+                {cats[featured.category_id] && <small>{cats[featured.category_id]} · giao tự động</small>}
+                {plainText(featured.description) && <p>{plainText(featured.description).slice(0, 160)}</p>}
+                <div className="es-feature-buy"><strong>{priceOf(featured)}</strong><span className="es-btn">Mua ngay</span></div>
+              </div>
+              <div className="es-feature-art">
+                {featured.image_url ? <img src={featured.image_url} alt={featured.name} loading="lazy" /> : <BiStore size={120} />}
+              </div>
+            </Link>
+
+            {others.length > 0 && (
+              <div className="es-cards">
+                {others.map((p) => (
+                  <Link key={p.id} to={`/shop?product=${p.id}`} className="es-card es-cut">
+                    <div className="es-card-pic es-cut">
+                      {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" /> : <BiStore size={64} />}
+                    </div>
+                    <h3>{p.name}</h3>
+                    <small>{cats[p.category_id] || 'Vật phẩm'} · giao tự động</small>
+                    <div className="es-card-row"><strong>{priceOf(p)}</strong><span className="es-btn sm">Mua</span></div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
       {/* ================= XẾP HẠNG + TIN TỨC ================= */}
-      <section className="mc-band" id="bxh">
-        <div className="container mc-two">
-          <div className="mc-panel mc-slot">
-            <div className="mc-head mb-3">
-              <h2 className="mc-h2 sm">Bảng xếp hạng</h2>
-              <Link to="/leaderboard" className="mc-more">Xem đầy đủ</Link>
+      <section className="es-band">
+        <div className="container es-two">
+          <div className="es-panel es-cut">
+            <div className="es-head sm">
+              <h2 className="es-h2 sm">Bảng xếp hạng</h2>
+              <Link to="/leaderboard" className="es-more">Xem đầy đủ <BiRightArrowAlt /></Link>
             </div>
             {tabs.length > 1 && (
-              <div className="mc-tabs" role="tablist" aria-label="Mục xếp hạng">
+              <div className="es-tabs" role="tablist" aria-label="Mục xếp hạng">
                 {tabs.map((t) => (
                   <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
                 ))}
               </div>
             )}
             {board === null ? (
-              <div className="mc-podium skel" aria-busy="true"><div /><div /><div /></div>
+              <div className="es-podium skel" aria-busy="true"><div /><div /><div /></div>
             ) : board.length === 0 ? (
-              <p className="mc-empty">Chưa có dữ liệu xếp hạng. Vào game chơi để ghi tên mình lên đây!</p>
+              <p className="es-empty">Chưa có dữ liệu xếp hạng. Vào game chơi để ghi tên mình lên đây!</p>
             ) : (
               <>
-                <div className="mc-podium">
+                <div className="es-podium">
                   {podium.map((p) => (
-                    <Link key={p.name} to={playerUrl(p.name)} className="mc-pod">
+                    <Link key={p.name} to={playerUrl(p.name)} className="es-pod">
                       <SkinImg name={p.name} size={256} lazy />
                       <span className="nm">{p.name}</span>
-                      <span className="v mc-pf">{fmt(p.value)}</span>
-                      <div className="mc-ped mc-pf" style={{ height: p.ped[1], background: p.ped[0] }}>{p.rank}</div>
+                      <span className="v">{fmt(p.value)}</span>
+                      <div className={`es-ped ${p.ped[0]}`} style={{ height: p.ped[1] }}>{p.rank}</div>
                     </Link>
                   ))}
                 </div>
                 {rest.map((r, i) => (
-                  <Link key={r.name} to={playerUrl(r.name)} className="mc-row">
-                    <span className="rk mc-pf">{i + 4}</span>
+                  <Link key={r.name} to={playerUrl(r.name)} className="es-row">
+                    <span className="rk">{i + 4}</span>
                     <img src={helmUrl(r.name, 64)} alt="" loading="lazy" width="40" height="40" />
                     <div className="nm">{r.name}<small>{clans[r.name] ? `Clan ${clans[r.name]}` : 'Chưa có clan'}</small></div>
-                    <span className="v mc-pf">{fmt(r.value)}</span>
+                    <span className="v">{fmt(r.value)}</span>
                   </Link>
                 ))}
               </>
             )}
           </div>
 
-          <div id="news">
-            <div className="mc-head mb-3">
-              <h2 className="mc-h2 sm">Tin tức</h2>
-              <Link to="/news" className="mc-more">Tất cả tin</Link>
+          <div>
+            <div className="es-head sm">
+              <h2 className="es-h2 sm">Tin tức</h2>
+              <Link to="/news" className="es-more">Tất cả tin <BiRightArrowAlt /></Link>
             </div>
             {latestNews.length === 0 ? (
-              <p className="mc-empty">Chưa có bài viết nào.</p>
+              <p className="es-empty">Chưa có bài viết nào.</p>
             ) : (
-              <div className="mc-news">
+              <div className="es-news">
                 {latestNews.map((post) => {
                   const d = new Date(post.date || post.created_at);
                   return (
-                    <Link key={post.id} to={`/news/${post.slug || post.id}`} className="mc-post mc-slot">
-                      <div className="mc-date"><b className="mc-pf">{String(d.getDate()).padStart(2, '0')}</b><small>Th{d.getMonth() + 1}</small></div>
+                    <Link key={post.id} to={`/news/${post.slug || post.id}`} className="es-post es-cut">
+                      <div className="es-date"><strong>{String(d.getDate()).padStart(2, '0')}</strong><small>Th{d.getMonth() + 1}</small></div>
                       <div className="min-w-0">
-                        <span className="mc-kind">{post.category || 'Tin tức'}</span>
+                        <span className="es-kind">{post.category || 'Tin tức'}</span>
                         <h3>{post.title}</h3>
                         {post.description && <p>{post.description}</p>}
                       </div>
@@ -466,22 +382,19 @@ const Home = () => {
       </section>
 
       {/* ================= CTA ================= */}
-      <section className="mc-band mc-cta">
-        <div className="container mc-cta-in">
+      <section className="es-cta">
+        <div className="container es-cta-in">
           <div>
-            <h2 className="mc-h2">Thế giới đang chờ bạn đặt khối đầu tiên.</h2>
-            <p className="mc-sub mb-0">Tham gia Discord để nhận thông báo sự kiện, tìm clan và hỏi admin trực tiếp.</p>
-            <div className="mc-xp">
-              <div className="bar">{xpCells.map((f, i) => <i key={i} className={f ? 'f' : ''} />)}</div>
-              <small>
-                <span>{online ? 'Người chơi đang online' : 'Máy chủ đang bảo trì'}</span>
-                {online && <b className="mc-pf">{players}{maxPlayers ? `/${maxPlayers}` : ''}</b>}
-              </small>
+            <h2 className="es-h2">Thế giới đang chờ bạn <span>đặt khối đầu tiên.</span></h2>
+            <p className="es-sub mb-0">Tham gia Discord để nhận thông báo sự kiện, tìm clan và hỏi admin trực tiếp.</p>
+            <div className="es-meter">
+              <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+              <small><span>{online ? 'Người chơi đang online' : 'Máy chủ đang bảo trì'}</span>{online && <b>{players}{maxPlayers ? `/${maxPlayers}` : ''}</b>}</small>
             </div>
           </div>
-          <div className="mc-cta-act">
-            <button type="button" className="mc-btn mc-notch" onClick={copyIp}>{copied ? <BiCheck size={18} /> : <BiCopy size={16} />} {copied ? 'Đã chép IP' : 'Chép IP'}</button>
-            <a className="mc-btn discord mc-notch" href={discord} target="_blank" rel="noopener noreferrer"><FaDiscord size={18} /> Vào Discord</a>
+          <div className="es-cta-act">
+            <button type="button" className="es-btn" onClick={copyIp}>{copied ? <BiCheck size={18} /> : <BiCopy size={16} />} {copied ? 'Đã chép IP' : 'Chép IP'}</button>
+            <a className="es-btn discord" href={discord} target="_blank" rel="noopener noreferrer"><FaDiscord size={18} /> Vào Discord</a>
           </div>
         </div>
       </section>
