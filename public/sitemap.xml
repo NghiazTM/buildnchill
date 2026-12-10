@@ -2,74 +2,92 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://buildnchill.id.vn/</loc>
-    <lastmod>2026-05-26</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>1.0</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/leaderboard</loc>
-    <lastmod>2026-11-19</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.8</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/shop</loc>
-    <lastmod>2026-05-26</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.9</priority>
     <changefreq>weekly</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/news</loc>
-    <lastmod>2026-05-26</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.8</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/contact</loc>
-    <lastmod>2026-05-26</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.5</priority>
     <changefreq>monthly</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/stats</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.6</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/builds</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.6</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/events</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.6</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/clans</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.6</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/compare</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.6</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/map</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.6</priority>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://buildnchill.id.vn/vote</loc>
-    <lastmod>2026-11-23</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <priority>0.6</priority>
     <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://buildnchill.id.vn/rules</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.7</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://buildnchill.id.vn/faq</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.7</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://buildnchill.id.vn/about</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.7</priority>
+    <changefreq>monthly</changefreq>
   </url>
 </urlset>

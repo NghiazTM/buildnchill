@@ -42,17 +42,21 @@ export const SectionTitle = ({ pill, title, highlight, subtitle, center = true }
   </div>
 );
 
-export const Seo = ({ title, description, path }) => (
-  <Helmet>
-    <title>{title ? `${title} | BuildnChill Minecraft` : 'BuildnChill - Server Minecraft Sinh Tồn Việt Nam'}</title>
-    {description && <meta name="description" content={description} />}
-    {title && <meta property="og:title" content={`${title} | BuildnChill`} />}
-    {description && <meta property="og:description" content={description} />}
-    {path && <link rel="canonical" href={`https://buildnchill.id.vn${path}`} />}
-    {path && <meta property="og:url" content={`https://buildnchill.id.vn${path}`} />}
-    {title && <meta name="twitter:title" content={`${title} | BuildnChill`} />}
-  </Helmet>
-);
+// Thẻ tĩnh tương ứng trong index.html mang data-rh="true" để Helmet thay thế (không bị trùng canonical/description)
+export const Seo = ({ title, description, path }) => {
+  const full = title ? `${title} | BuildnChill Minecraft` : 'BuildnChill - Server Minecraft Sinh Tồn Việt Nam 26.2';
+  return (
+    <Helmet>
+      <title>{full}</title>
+      {description && <meta name="description" content={description} />}
+      <meta property="og:title" content={full} />
+      {description && <meta property="og:description" content={description} />}
+      {path && <link rel="canonical" href={`https://buildnchill.id.vn${path}`} />}
+      {path && <meta property="og:url" content={`https://buildnchill.id.vn${path}`} />}
+      <meta name="twitter:title" content={full} />
+    </Helmet>
+  );
+};
 
 export const Spinner = ({ label = 'Đang tải...' }) => (
   <div className="d-flex flex-column align-items-center justify-content-center py-5 gap-3">

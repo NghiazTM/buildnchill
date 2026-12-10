@@ -200,7 +200,6 @@ const Home = () => {
   return (
     <div className="mc-home">
       <Seo
-        title="Server Minecraft Sinh Tồn Việt Nam"
         description="BuildnChill là máy chủ Minecraft Sinh Tồn Việt Nam: xây dựng, cày cuốc, chill cùng cộng đồng thân thiện. Gameplay mượt mà, cửa hàng giao vật phẩm tự động 24/7."
         path="/"
       />
@@ -220,7 +219,7 @@ const Home = () => {
               <span className={`mc-dot ${online ? '' : 'off'}`} /> {online ? 'Máy chủ đang mở' : 'Máy chủ đang bảo trì'} · Java {version}
             </span>
             <h1>Đào sâu, xây lớn,<br /><span className="g">chill</span> cùng anh em.</h1>
-            <p className="mc-lead">Máy chủ sinh tồn Việt Nam: clan, bảng xếp hạng, sự kiện mỗi tuần và cửa hàng nạp nhanh qua ví. Không cần cài mod, vào là chơi.</p>
+            <p className="mc-lead">{title} là máy chủ Minecraft sinh tồn Việt Nam: clan, bảng xếp hạng, sự kiện mỗi tuần và cửa hàng nạp nhanh qua ví. Không cần cài mod, vào là chơi.</p>
 
             <div className="mc-srv mc-notch">
               <img className="mc-srv-ico" src="/img/logo.png" alt="" width="64" height="64" />
