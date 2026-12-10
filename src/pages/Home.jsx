@@ -10,6 +10,7 @@ import { formatDuration } from '../lib/playtime';
 import { STAT_CATEGORIES, formatStat } from '../lib/gameStats';
 import { countdown, describeEvent, useNow } from '../lib/community';
 import PixelIcon from '../components/PixelIcon';
+import OnlinePlayers from '../components/OnlinePlayers';
 
 // ---------- Cảnh pixel (tạo một lần, cố định theo seed) ----------
 const SCENE = (() => {
@@ -80,6 +81,20 @@ const BOARD_TABS = [
 
 const cleanName = (n) => String(n || '').replace(/^[.*]/, '');
 const bodyUrl = (n, w) => `https://minotar.net/armor/body/${encodeURIComponent(cleanName(n) || 'MHF_Steve')}/${w}.png`;
+// Ảnh nhân vật 3D (visage); lỗi thì quay về ảnh phẳng của minotar
+const SkinImg = ({ name, size, alt = '', lazy = false }) => {
+  const [fallback, setFallback] = useState(false);
+  const n = cleanName(name) || 'MHF_Steve';
+  return (
+    <img
+      className={fallback ? 'flat' : 'v3d'}
+      src={fallback ? bodyUrl(n, Math.round(size * 0.75)) : `https://vzge.me/full/${size}/${encodeURIComponent(n)}.png`}
+      alt={alt}
+      loading={lazy ? 'lazy' : undefined}
+      onError={() => !fallback && setFallback(true)}
+    />
+  );
+};
 const helmUrl = (n, s) => `https://minotar.net/helm/${encodeURIComponent(cleanName(n) || 'MHF_Steve')}/${s}.png`;
 const playerUrl = (n) => `/player/${encodeURIComponent(n)}`;
 
@@ -242,26 +257,33 @@ const Home = () => {
                   {copied ? <BiCheck size={18} /> : <BiCopy size={16} />} {copied ? 'Đã chép IP' : 'Chép IP'}
                 </button>
               </div>
+              {online && serverStatus?.hasPlayerList && (serverStatus.onlinePlayers || []).length > 0 && (
+                <div className="mc-srv-online"><OnlinePlayers names={serverStatus.onlinePlayers} /></div>
+              )}
             </div>
           </div>
 
           <div className="mc-player">
-            {heroName && <Link to={playerUrl(heroName)} className="mc-tag mc-pf">{heroName}</Link>}
-            <img src={bodyUrl(heroName, 300)} alt={heroName ? `Nhân vật ${heroName}` : ''} width="210" height="420" />
-            {toast && toastMsg && (
-              <Link to={playerUrl(toast.mc_username)} className="mc-adv">
-                <PixelIcon name="block" className="mc-icon" />
-                <div className="min-w-0">
-                  <small>{toastMsg.label || 'Thành tựu'} mới!</small>
-                  <span><b>{toast.mc_username}</b> {toastMsg.text}</span>
-                </div>
-              </Link>
-            )}
-            {weekTop && (
-              <div className="mc-mini mc-slot mc-notch">
-                <b className="mc-pf">#1</b>Giờ chơi tuần này · {formatDuration(weekTop.seconds, { coarse: true })}
-              </div>
-            )}
+            <div className="mc-player-fig">
+              {heroName && <Link to={playerUrl(heroName)} className="mc-tag mc-pf">{heroName}</Link>}
+              <SkinImg name={heroName} size={400} alt={heroName ? `Nhân vật ${heroName}` : ''} />
+            </div>
+            <div className="mc-player-side">
+              {weekTop && (
+                <Link to={playerUrl(weekTop.mc_username)} className="mc-mini mc-slot mc-notch">
+                  <b className="mc-pf">#1</b>Giờ chơi tuần này · {formatDuration(weekTop.seconds, { coarse: true })}
+                </Link>
+              )}
+              {toast && toastMsg && (
+                <Link to={playerUrl(toast.mc_username)} className="mc-adv">
+                  <PixelIcon name="block" className="mc-icon" />
+                  <div className="min-w-0">
+                    <small>{toastMsg.label || 'Thành tựu'} mới!</small>
+                    <span><b>{toast.mc_username}</b> {toastMsg.text}</span>
+                  </div>
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 
@@ -396,7 +418,7 @@ const Home = () => {
                 <div className="mc-podium">
                   {podium.map((p) => (
                     <Link key={p.name} to={playerUrl(p.name)} className="mc-pod">
-                      <img src={bodyUrl(p.name, 150)} alt="" loading="lazy" width="75" height="150" />
+                      <SkinImg name={p.name} size={256} lazy />
                       <span className="nm">{p.name}</span>
                       <span className="v mc-pf">{fmt(p.value)}</span>
                       <div className="mc-ped mc-pf" style={{ height: p.ped[1], background: p.ped[0] }}>{p.rank}</div>
